@@ -686,3 +686,23 @@ range-based replay remains available for intentionally re-evaluating historical
 records, which are not backfilled because their prior evaluation state is unknown.
 Replay and retry use current rule and document metadata; rule versioning is not
 part of this milestone. README specifies migration, recovery and limitations.
+
+### Milestone 11.2 historical decision inputs
+
+For newly tracked events, `DetectionSnapshot` stores bounded rule configuration,
+a content-addressed SHA-256 version per rule, actor role, and document state in
+the audit/work-item transaction. This is the event-time policy selected for both
+initial processing and recovery. `AlertContext` is written atomically with each
+new alert and evidence, preserving the applied rule version, threshold, interval,
+severity, actor role, document classification, action/outcome and UTC window.
+Historical records missing snapshots are unknown; no backfill fabricates them.
+
+`init-detection-history` is an explicit additive migration; `init-db` creates the
+new tables only for newly initialized installations. Replay requires `--mode
+historical` or `--mode current`; current mode records its source as current policy.
+Normal recovery refuses legacy pending work with no context; the explicit
+`--legacy-current-policy` option evaluates only such work with current values.
+Existing alert IDs and evidence selection are unchanged, so policy changes within
+an existing deduplication window do not produce a second alert solely for a new
+version. Snapshots do not make SQLite tamper-proof or recreate removed historical
+audit evidence. This section supersedes previous replay/recovery descriptions.

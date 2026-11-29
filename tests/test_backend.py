@@ -80,7 +80,7 @@ def test_cookie_security_environment_policy(monkeypatch, tmp_path, environment, 
 
 def test_initialization_repeatable_persistent_and_empty(backend):
     assert set(inspect(db.engine).get_table_names()) == {
-        "user", "document", "audit_event", "detection_rule", "detection_evaluation", "alert", "alert_events", "auth_session"}
+        "user", "document", "audit_event", "detection_rule", "detection_evaluation", "detection_snapshot", "alert_context", "alert", "alert_events", "auth_session"}
     for table in db.metadata.sorted_tables:
         assert db.session.execute(select(db.func.count()).select_from(table)).scalar_one() == 0
     user = sample_user()

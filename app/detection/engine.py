@@ -1,12 +1,15 @@
 """Deterministic SQLite correlation of server-recorded employee document outcomes."""
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+import json
+from types import SimpleNamespace
 from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
 from ..extensions import db
-from ..models import Alert, AuditEvent, DetectionRule, User, alert_events, utc_now
+from ..models import Alert, AlertContext, AuditEvent, DetectionRule, DetectionSnapshot, User, alert_events, utc_now
 
 ACCESS = ("document.preview", "document.download")
 KINDS = ("decoy", "repeated_access", "denied", "downloads")
@@ -47,7 +50,26 @@ def install_defaults():
     return added
 
 
-def evaluate(event):
+def capture_context(event, source="recorded"):
+    """Snapshot bounded decision inputs, with content-addressed rule versions."""
+    actor = db.session.get(User, event.actor_id) if event.actor_id else None
+    document = event.document
+    rules = db.session.scalars(select(DetectionRule).where(DetectionRule.enabled.is_(True))
+                               .order_by(DetectionRule.id).limit(100)).all()
+    versions = []
+    for rule in rules:
+        values = {"id": rule.id, "name": rule.name, "severity": rule.severity,
+                  "enabled": rule.enabled, "parameters": rule.parameters}
+        raw = json.dumps(values, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        values["version"] = sha256(raw.encode("utf-8")).hexdigest()
+        versions.append(values)
+    return {"schema": 1, "source": source, "actor_role": actor.role if actor else None,
+            "document_is_decoy": document.is_decoy if document else None,
+            "document_sensitivity": document.sensitivity if document else None,
+            "document_status": document.status if document else None, "rules": versions}
+
+
+def evaluate(event, *, current_policy=False):
     """Stage alerts/evidence in the caller's transaction. No audit rows are changed.
 
     Fixed, epoch-aligned UTC windows give stable deduplication under concurrency
@@ -56,22 +78,22 @@ def evaluate(event):
     if (event.action not in ACCESS or event.outcome not in ("success", "denied")
             or event.rule_id is not None or event.document_id is None):
         return 0
-    actor = db.session.get(User, event.actor_id) if event.actor_id else None
-    if actor is None or actor.role != "employee":
+    snapshot = db.session.get(DetectionSnapshot, event.id) if not current_policy else None
+    context = snapshot.context if snapshot else capture_context(event, "current-policy")
+    if context.get("schema") != 1:
+        raise ValueError("Unsupported detection snapshot")
+    if context["actor_role"] != "employee":
         return 0
     created = 0
-    rules = db.session.scalars(select(DetectionRule).where(DetectionRule.enabled.is_(True))
-                               .order_by(DetectionRule.id).limit(101)).all()
-    # Bound evaluation work. Unknown configurations are preserved and ignored,
-    # never interpreted as executable expressions.
-    for rule in rules[:100]:
+    for saved_rule in context["rules"]:
+        rule = SimpleNamespace(**saved_rule)
         try:
             p = configuration(rule)
         except ValueError:
             continue
         kind = p["kind"]
         if kind == "decoy":
-            if event.outcome != "success" or event.document is None or not event.document.is_decoy:
+            if event.outcome != "success" or not context["document_is_decoy"]:
                 continue
             evidence = [event]
             key = f"{rule.id}:event:{event.id}"
@@ -109,5 +131,14 @@ def evaluate(event):
             .on_conflict_do_nothing(index_elements=["id"]))
         if result.rowcount:
             db.session.execute(insert(alert_events), [dict(alert_id=identifier, event_id=e.id) for e in evidence])
+            detail = {"source": context["source"], "actor_role": context["actor_role"],
+                      "document_is_decoy": context["document_is_decoy"],
+                      "document_sensitivity": context["document_sensitivity"],
+                      "document_status": context["document_status"], "rule": saved_rule,
+                      "action": event.action, "outcome": event.outcome,
+                      "event_utc": event.occurred_at.isoformat(),
+                      "window_start": start.isoformat() if kind != "decoy" else None,
+                      "window_end": end.isoformat() if kind != "decoy" else None}
+            db.session.add(AlertContext(alert_id=identifier, event_id=event.id, context=detail))
             created += 1
     return created

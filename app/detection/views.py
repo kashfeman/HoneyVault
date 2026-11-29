@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ..auth import role_required
 from ..extensions import db
-from ..models import Alert, AuditEvent, DetectionEvaluation, DetectionRule, Document, User, alert_events, utc_now
+from ..models import Alert, AlertContext, AuditEvent, DetectionEvaluation, DetectionRule, Document, User, alert_events, utc_now
 from .engine import ACCESS, SEVERITIES, configuration
 
 SIZE = 25
@@ -132,7 +132,8 @@ def investigation(alert_id):
     query = event_query().join(alert_events, alert_events.c.event_id == AuditEvent.id).where(
         alert_events.c.alert_id == alert_id).order_by(AuditEvent.occurred_at, AuditEvent.id)
     data = paginated(query, "admin_preview.alert_detail", {}, alert_id=alert_id)
-    return render_template("security/detail.html", kind="alert", record=record, related=[], **data)
+    return render_template("security/detail.html", kind="alert", record=record, related=[],
+                           decision=db.session.get(AlertContext, alert_id), **data)
 
 
 @administrator
