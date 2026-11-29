@@ -491,4 +491,3 @@ def test_dedicated_pages_show_database_records_and_navigation(library):
     assert 'alert.review' in admin.get('/dashboard/recent-events').text
     assert 'Fixed demo fixtures' in admin.get('/dashboard/documents').text
     assert 'demo document library' in admin.get('/dashboard/manage-documents').text
-
