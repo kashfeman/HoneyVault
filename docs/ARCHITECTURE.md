@@ -706,3 +706,10 @@ Existing alert IDs and evidence selection are unchanged, so policy changes withi
 an existing deduplication window do not produce a second alert solely for a new
 version. Snapshots do not make SQLite tamper-proof or recreate removed historical
 audit evidence. This section supersedes previous replay/recovery descriptions.
+
+Authenticated audit and alert templates format aware stored UTC timestamps with
+`Asia/Karachi` for display only. `tzdata` supplies the IANA database where the OS
+does not, including Windows; semantic time attributes retain the original UTC
+instant. UTC filters, ordering, aggregation windows, event records and detection
+behavior are unchanged. Historical Pakistan daylight-saving abbreviations and
+offsets follow IANA rules. The public fixture preview retains its fixed UTC labels.

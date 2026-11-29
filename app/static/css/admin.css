@@ -61,3 +61,28 @@
 .severity-stat-reviewed .severity-indicator { background: #82baff; }
 .severity-stat-unreviewed .severity-indicator { background: #ffc073; }
 @media (max-width: 640px) { .severity-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .severity-stat-label { flex-wrap: wrap; } }
+
+/* Readable security records and compact rule controls. */
+.rule-toggle { display: flex; align-items: center; min-height: 48px; }
+.rule-toggle label { display: inline-flex; align-items: center; gap: 10px; margin: 0; min-height: 44px; cursor: pointer; }
+.rule-toggle input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: var(--cyan); flex: 0 0 20px; }
+.chart-empty { padding: 34px 0; color: var(--muted); font-size: .85rem; }
+.security-detail dd { margin: 4px 0 14px; overflow-wrap: anywhere; }
+.security-detail dt { color: var(--muted); font-size: .8rem; }
+.security-detail h2 { margin-top: 24px; }
+.events-card > h2, .events-card > p { padding: 18px 24px 0; }
+.events-card > .inline-link { display: inline-block; margin: 16px 24px; }
+.events-card table { min-width: 680px; white-space: normal; }
+.events-card td small, .events-card th small { display: block; color: var(--muted); overflow-wrap: anywhere; max-width: 22rem; margin-top: 4px; }
+.events-card th a { overflow-wrap: anywhere; }
+@media (max-width: 640px) { .events-card > h2, .events-card > p { padding-left: 18px; padding-right: 18px; } .events-card > .inline-link { margin-left: 18px; } }
+
+/* Compact context and readable filters shared across authenticated pages. */
+.context-strip { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.page-context { color: var(--muted); font-size: .83rem; line-height: 1.55; margin: 14px 0 20px; }
+.context-details { color: var(--muted); font-size: .8rem; line-height: 1.5; margin: 14px 0; }
+.context-details summary { color: var(--text); cursor: pointer; font-weight: 600; }
+.context-details p { margin-top: 8px; }
+.admin-filters select { min-width: 0; }
+.admin-filters > div { min-width: min(100%, 180px); }
+.bar-group > span { text-align: center; white-space: nowrap; }

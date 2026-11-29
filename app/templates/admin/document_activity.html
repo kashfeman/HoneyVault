@@ -3,7 +3,7 @@
 {% block title %}Document activity{% endblock %}
 {% block content %}
 {{ heading('RECORDED APPLICATION ACTIVITY', 'Document activity', 'Server-recorded outcomes of authenticated employee document requests. All document content remains fictional.') }}
-<aside class="notice"><div><strong>Recorded activity</strong><p>These rows come from the audit database. Security alerts and event history use genuine database records. Enabled detection rules evaluate eligible employee access outcomes.</p></div></aside>
+<p class="page-context">Document requests from the audit database. Displayed times use Pakistan time; date filters use UTC. <a class="inline-link" href="{{ url_for('admin_preview.events') }}">View all event history</a>.</p>
 <form class="card library-filters admin-filters" method="get" action="{{ url_for('audit.document_activity') }}" role="search" aria-label="Filter recorded document activity">
   <div class="search-field"><label for="activity-search">Search</label><input id="activity-search" type="search" name="q" value="{{ filters.q }}" maxlength="120" placeholder="Event, actor, document or action"></div>
   <div><label for="activity-action">Action</label><select id="activity-action" name="action"><option value="">All actions</option>{% for action in actions %}<option value="{{ action }}" {% if action == filters.action %}selected{% endif %}>{{ action }}</option>{% endfor %}</select></div>
@@ -17,16 +17,16 @@
 <p role="status">Page {{ page }} · {{ records|length }} recorded outcomes shown · Newest first · Up to 25 per page</p>
 {% if records %}
 <section class="card events-card"><div class="table-scroll" role="region" aria-label="Recorded document activity table" tabindex="0"><table>
-<caption class="sr-only">Recorded document outcomes; timestamps in UTC</caption>
-<thead><tr>{% for label in ['Event / UTC time', 'Actor / ID', 'Document / UUID', 'Action', 'Outcome'] %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<caption class="sr-only">Recorded document outcomes; Pakistan time (PKT)</caption>
+<thead><tr>{% for label in ['Event / PKT time', 'Actor / ID', 'Document / UUID', 'Action', 'Outcome'] %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
 <tbody>{% for record in records %}<tr>
-  <th scope="row"><a href="{{ url_for('admin_preview.event_detail', event_id=record.id) }}">{{ record.id }}</a><small><time datetime="{{ record.occurred_at.isoformat() }}">{{ record.occurred_at.strftime('%Y-%m-%d %H:%M:%S.%f UTC') }}</time></small></th>
+  <th scope="row"><a href="{{ url_for('admin_preview.event_detail', event_id=record.id) }}">{{ record.id }}</a><small><time datetime="{{ record.occurred_at|utc_iso }}" title="{{ record.occurred_at|utc_iso }} UTC">{{ record.occurred_at|pkt }}</time></small></th>
   <td>{{ record.username or 'Unavailable actor' }}<small class="block-muted">Actor ID: {{ record.actor_id if record.actor_id is not none else 'unavailable' }}</small></td>
-  <td>{% if record.document_id %}{{ record.filename or 'Unavailable name' }}<small class="block-muted">{{ record.document_id }}</small>{% else %}No validated document reference{% endif %}</td>
-  <td>{{ record.action }}</td><td>{{ badge(record.outcome) }}</td>
+  <td>{% if record.document_id %}{{ record.filename or 'Unavailable name' }}<small class="block-muted">{{ record.document_id }}</small>{% else %}No document{% endif %}</td>
+  <td title="{{ record.action }}">{{ record.action|action_label }}</td><td>{{ badge(record.outcome) }}</td>
 </tr>{% endfor %}</tbody></table></div></section>
 {% else %}<section class="card empty-state"><h2>No recorded document activity</h2><p>No matching outcomes have been recorded. Use an employee account to browse, preview or download a document.</p></section>{% endif %}
 <nav class="library-results-bar" aria-label="Document activity pages">{% if previous %}<a class="button" rel="prev" href="{{ previous }}">Previous</a>{% endif %}{% if following %}<a class="button" rel="next" href="{{ following }}">Next</a>{% endif %}</nav>
 {% if capped %}<p class="notice">Result window reached. Narrow the date, actor or document filters.</p>{% endif %}
-<p class="library-footnote">Success means the server prepared an authorized response; it does not prove that a person read the file or completed a download. Unavailable covers missing or invalid references and files. Timestamps are server UTC. Actor and document names reflect current database values.</p>
+<p class="library-footnote">Success means the server prepared an authorized response; it does not prove that a person read the file or completed a download. Unavailable covers missing or invalid references and files. Times display in Pakistan time (PKT/PKST); filter bounds and stored timestamps use UTC. Actor and document names reflect current database values.</p>
 {% endblock %}

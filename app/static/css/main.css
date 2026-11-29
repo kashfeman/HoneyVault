@@ -9,7 +9,7 @@
 
 /* Layout resilience and navigation polish without hiding overflowing content. */
 .page-heading, .section-heading > div, .topbar-start, .profile { min-width: 0; }
-.page-heading h1, .card h2, .document-meta dd { overflow-wrap: anywhere; }
+.page-heading h1, .page-heading .muted, .card h2, .document-meta dd { overflow-wrap: anywhere; }
 .metric, .insight-grid > *, .document-grid > * { min-width: 0; }
 .table-scroll:focus-visible { outline-offset: -3px; }
 .nav-link { line-height: 1.45; }
@@ -34,3 +34,11 @@
   .library-results-bar { flex-wrap: wrap; }
   .date-label { white-space: normal; }
 }
+
+/* Keep the current breadcrumb available on narrow screens. */
+@media (max-width: 640px) {
+  .breadcrumb { display: inline; margin-left: 4px; }
+  .breadcrumbs { overflow-wrap: anywhere; }
+}
+
+.context-strip { padding: 10px 14px; margin: 16px 0 20px; border-left: 3px solid var(--cyan); border-radius: 5px; background: var(--surface-raised); color: var(--text); font-size: .8rem; line-height: 1.5; }

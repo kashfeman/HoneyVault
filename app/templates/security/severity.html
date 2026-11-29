@@ -5,16 +5,16 @@
 {{ heading('RECORDED APPLICATION SECURITY', 'Alert severity', 'Database alert distribution and review status.') }}
 <section class="severity-summary" aria-label="Alert statistics">
   <a class="card metric severity-stat severity-stat-total" href="{{ url_for('admin_preview.alerts') }}">
-    <span class="severity-stat-label">Total alerts</span><strong class="metric-value">{{ total }}</strong><span class="severity-stat-link">View all alerts <span aria-hidden="true">?</span></span>
+    <span class="severity-stat-label">Total alerts</span><strong class="metric-value">{{ total }}</strong><span class="severity-stat-link">View all alerts <span aria-hidden="true">&rarr;</span></span>
   </a>
   {% for severity in ['high', 'medium', 'low', 'critical'] %}
   <a class="card metric severity-stat severity-stat-{{ severity }}" href="{{ url_for('admin_preview.alerts', severity=severity) }}">
-    <span class="severity-stat-label"><span class="severity-indicator" aria-hidden="true"></span>{{ severity|capitalize }}</span><strong class="metric-value">{{ counts.get(severity, 0) }}</strong><span class="severity-stat-link">View {{ severity }} alerts <span aria-hidden="true">?</span></span>
+    <span class="severity-stat-label"><span class="severity-indicator" aria-hidden="true"></span>{{ severity|capitalize }}</span><strong class="metric-value">{{ counts.get(severity, 0) }}</strong><span class="severity-stat-link">View {{ severity }} alerts <span aria-hidden="true">&rarr;</span></span>
   </a>
   {% endfor %}
   {% for state in ['reviewed', 'unreviewed'] %}
   <a class="card metric severity-stat severity-stat-{{ state }}" href="{{ url_for('admin_preview.alerts', status=state) }}">
-    <span class="severity-stat-label"><span class="severity-indicator" aria-hidden="true"></span>{{ state|capitalize }}</span><strong class="metric-value">{{ states.get(state, 0) }}</strong><span class="severity-stat-link">View {{ state }} alerts <span aria-hidden="true">?</span></span>
+    <span class="severity-stat-label"><span class="severity-indicator" aria-hidden="true"></span>{{ state|capitalize }}</span><strong class="metric-value">{{ states.get(state, 0) }}</strong><span class="severity-stat-link">View {{ state }} alerts <span aria-hidden="true">&rarr;</span></span>
   </a>
   {% endfor %}
 </section>

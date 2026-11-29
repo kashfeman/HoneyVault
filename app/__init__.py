@@ -16,6 +16,8 @@ def create_app(config=None):
         app.config.update(config)
     elif config is not None:
         app.config.from_object(config)
+    from .presentation import action_label, pakistan_clock, pakistan_time, utc_iso
+    app.jinja_env.filters.update(pkt=pakistan_time, pkt_clock=pakistan_clock, utc_iso=utc_iso, action_label=action_label)
     db.init_app(app)
     from . import models  # Register metadata, without creating tables or data.
     from .auth import init_auth

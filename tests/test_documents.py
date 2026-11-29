@@ -50,7 +50,7 @@ def test_database_listing_filter_sort_and_home(library):
     docs = records(library)
     response = client.get('/employee/documents')
     assert response.status_code == 200
-    assert '4 of 4 demo documents' in response.text
+    assert '4 of 4 database documents' in response.text
     positions = [response.text.index(name) for _, name, _ in docs]
     assert positions == sorted(positions)
     for suffix in ('?sort=category', '?sort=format', '?sort=invalid'):
