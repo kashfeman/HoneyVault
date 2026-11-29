@@ -103,6 +103,18 @@ class AuditEvent(db.Model):
     rule = db.relationship("DetectionRule", backref="audit_events")
 
 
+class DetectionEvaluation(db.Model):
+    """Durable work state; the audit event and pending row commit together."""
+    event_id = db.Column(db.String(36), db.ForeignKey("audit_event.id"), primary_key=True)
+    state = db.Column(db.String(20), nullable=False, default="pending", index=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(UTCDateTime(), nullable=False, default=utc_now)
+    __table_args__ = (
+        db.CheckConstraint("state IN ('pending', 'failed', 'completed')", name="valid_evaluation_state"),
+        db.CheckConstraint("attempts >= 0", name="valid_evaluation_attempts"),
+    )
+
+
 class Alert(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=new_id)
     severity = db.Column(db.String(20), nullable=False)

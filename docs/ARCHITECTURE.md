@@ -10,7 +10,8 @@ outcome auditing and a bounded administrator Document Activity page are now
 implemented. Milestones 9 and 10 add administrator document management, real rule
 evaluation, alerts, investigations and database-backed event history/analytics.
 Earlier milestone sections record historical boundaries; the Milestone 10 section
-below describes current behavior. The public port 5000 preview remains fictional.
+below describes detection behavior; Milestone 11.1 supersedes its recovery and
+migration details. The public port 5000 preview remains fictional.
 Build a small Flask application backed by SQLite for a controlled university
 demonstration within 10–14 days. Avoid distributed services, background workers,
 and machine-learning infrastructure unless a demonstrated need arises.
@@ -665,3 +666,23 @@ workspace database error handling. Alert investigation and CSRF-protected review
 continue to use the existing transactional review audit trail. The administrator
 fixture library and database-backed management inventory explicitly link to each
 other and identify their different data sources. The public preview remains separate.
+
+### Milestone 11.1 detection recovery (supersedes Milestone 10 recovery notes)
+
+`DetectionEvaluation` is an additive SQLite table keyed by audit event ID with
+pending, failed and completed states, an attempt count and UTC update time. The
+audit event and initial work item commit atomically. A conditional SQLite write
+serializes competing evaluations; evaluation, alert/evidence insertion and the
+completed transition commit together. A crash or failed commit rolls that
+transaction back, leaving the original work item retryable. Failure marking uses
+a separate best-effort transaction with generic diagnostics; if it also fails,
+the previously durable pending/failed state remains. No exception content is stored.
+The administrator overview displays aggregate status; it is protected by the
+existing administrator guard. No background worker runs.
+
+`init-detection-recovery` adds the table only to an initialized SQLite database;
+`recover-detection --limit` explicitly attempts a bounded batch. The original
+range-based replay remains available for intentionally re-evaluating historical
+records, which are not backfilled because their prior evaluation state is unknown.
+Replay and retry use current rule and document metadata; rule versioning is not
+part of this milestone. README specifies migration, recovery and limitations.
