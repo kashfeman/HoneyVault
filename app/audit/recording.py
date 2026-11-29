@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from ..extensions import db
-from ..models import AuditEvent, Document
+from ..models import AuditEvent, DetectionEvaluation, Document
 from ..documents.service import visible_documents
 
 ACTIONS = ("document.list", "document.preview", "document.download", "document.create", "document.update")
@@ -38,21 +38,22 @@ def record_outcome(action, actor_id, document_id, status):
                                   document_id=document.id if document else None,
                                   action=action, outcome=outcome)
         db.session.add(event)
+        # The work item and audit event must survive (or fail) together.
+        tracked = action in ("document.preview", "document.download") and outcome in ("success", "denied") and document is not None
+        if tracked:
+            db.session.flush()
+            event_id = event.id
+            db.session.add(DetectionEvaluation(event_id=event_id))
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
         # Exception strings can contain SQL parameters; do not log them.
         current_app.logger.error("Document audit persistence failed; response blocked.")
         abort(503)
-    # Preserve the genuine audit outcome even when detection is unavailable.
-    # Alerts and their evidence commit together; replay can safely retry them.
-    from ..detection.engine import evaluate
-    try:
-        evaluate(event)
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        current_app.logger.error("Detection persistence failed; audit retained. Replay required.")
+    if tracked:
+        from ..detection.recovery import process_evaluation
+        process_evaluation(event_id)
+
 
 
 def audit_document(action):

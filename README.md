@@ -5,7 +5,7 @@
 A university Information Security demonstration using synthetic decoy documents.
 Stack: Python 3.12, Flask, Jinja2, HTML5, CSS3, vanilla JavaScript; SQLite and Flask-SQLAlchemy.
 
-## Current status: Milestone 10 real detection and administrator investigations
+## Current status: Milestone 11.1 detection recovery
 
 The authenticated application on **port 5001** provides secure employee CSV/TXT
 access, administrator synthetic document/decoy management, genuine document audit
@@ -21,7 +21,8 @@ there. The authenticated **Demo document library** also remains a labeled,
 read-only presentation example; use **Document management** for real inventory.
 
 The sections for earlier milestones below describe their historical boundaries.
-The Milestone 10 section is authoritative for current detection and alerts.
+The Milestone 10 section describes detection and alerts; the Milestone 11.1
+section supersedes its recovery and migration details.
 No existing database is reset or seeded at startup. Default rules require explicit
 setup. Existing documents, accounts, audit records and rule settings are preserved.
 
@@ -1074,3 +1075,52 @@ These pages require an administrator; the separate public preview on port 5000
 remains unchanged. Start the existing application with `.\.venv\Scripts\python.exe run.py`
 and sign in at http://127.0.0.1:5001/login. No database initialization or seeding
 is needed for an existing installation.
+
+## Milestone 11.1: durable detection recovery
+
+For an existing installation, stop the authenticated application and make a
+consistent SQLite backup using your normal backup procedure before upgrading.
+Confirm `DATABASE_PATH` points to the intended existing database, then run this
+**explicit additive migration once** before starting the updated application:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app:create_app init-detection-recovery
+```
+
+It creates only the `detection_evaluation` table and its index if absent, checks
+an existing table for compatibility, and leaves prior rows intact. It does not
+initialize users, documents, rules or historical work. An uninitialized database
+is rejected; point `DATABASE_PATH` at an existing database. For a new installation,
+`init-db` includes the table. Do not use `init-db` or a seed command as a substitute
+for this migration on an existing installation. No migration runs at startup.
+
+For newly recorded eligible preview/download outcomes, the audit event and its
+pending evaluation commit together. A separate transaction evaluates rules and
+atomically commits alerts, evidence and completed status. Failures retain the audit
+and a failed or pending work item. The administrator overview displays counts;
+no exception details, document content or paths are shown. If the recovery table
+is missing or unavailable, eligible document delivery fails closed with 503 because
+the audit and work item cannot both be persisted.
+
+Recovery is **manual**, not a background worker or an automatic startup job:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app:create_app recover-detection --limit 100
+```
+
+The command attempts at most the specified 1–1000 oldest pending/failed events
+once per invocation; repeat while pending or failed counts remain. A nonzero exit
+means at least one attempt failed or recovery was unavailable. Diagnose the generic
+server logs and database health, then retry. If recording failure status itself
+fails, the original pending/failed record remains available. Concurrent retries
+serialize through SQLite and completed work is skipped. Recovered alerts do not
+change or repeat review actions.
+
+Existing audit events predate the work table and are **not automatically
+backfilled or represented in its counts**; their prior evaluation state is unknown.
+Use the existing explicit `replay-detection --since ... --until ...` command only
+if intentionally re-evaluating a known historical interval. Both retry and replay
+use current rule settings, actor roles and document classification; historical rule
+versioning is deferred to Milestone 11.2. A process crash rolls back the in-flight
+evaluation transaction, leaving committed work pending or failed. This is a local
+SQLite queue, with manual operation and no external notification or scheduler.

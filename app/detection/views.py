@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ..auth import role_required
 from ..extensions import db
-from ..models import Alert, AuditEvent, DetectionRule, Document, User, alert_events, utc_now
+from ..models import Alert, AuditEvent, DetectionEvaluation, DetectionRule, Document, User, alert_events, utc_now
 from .engine import ACCESS, SEVERITIES, configuration
 
 SIZE = 25
@@ -208,6 +208,7 @@ def rules():
 @administrator
 def overview():
     counts = dict(db.session.execute(select(Alert.severity, func.count()).group_by(Alert.severity)).all())
+    recovery = dict(db.session.execute(select(DetectionEvaluation.state, func.count()).group_by(DetectionEvaluation.state)).all())
     unreviewed = db.session.scalar(select(func.count()).select_from(Alert).where(Alert.review_state == "unreviewed"))
     recent = db.session.execute(event_query().where(AuditEvent.action.in_(("document.list",) + ACCESS))
         .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc()).limit(10)).mappings().all()
@@ -220,7 +221,7 @@ def overview():
         (start + timedelta(hours=h)).strftime("%Y-%m-%dT%H"), 0) for h in range(n, n + 4)))
         for n in range(0, 24, 4)]
     return render_template("security/overview.html", counts=counts, total=sum(counts.values()),
-        unreviewed=unreviewed, records=recent, trend=trend, maximum=max([n for _, n in trend] + [1]), now=now)
+        unreviewed=unreviewed, recovery=recovery, records=recent, trend=trend, maximum=max([n for _, n in trend] + [1]), now=now)
 
 
 @administrator
