@@ -201,7 +201,8 @@ def test_inventory_filters_pagination_navigation_and_preview_isolation(library):
     page = admin.get('/dashboard/manage-documents')
     assert page.status_code == 200 and 'simulation' not in page.text.lower()
     assert '/dashboard/document-activity' in page.text
-    assert 'Alert severity (Overview)' in page.text and 'Recent events (Overview)' in page.text
+    assert 'href="/dashboard/alert-severity"' in page.text
+    assert 'href="/dashboard/recent-events"' in page.text
     assert admin.get('/dashboard/manage-documents?classification=decoy&category=Finance').text.count('<th scope="row">') == 1
     assert 'No documents found' in admin.get('/dashboard/manage-documents?q=%25').text
     assert admin.get('/dashboard/manage-documents?status=deleted').status_code == 400
@@ -217,8 +218,14 @@ def test_inventory_filters_pagination_navigation_and_preview_isolation(library):
     assert 'Simulation' in preview.get('/dashboard/manage-documents/doc-101').text
     assert preview.get(NEW).status_code == 404
     assert preview.post(NEW).status_code in (404, 405)
-    assert admin.get('/dashboard/events/DEMO-008').status_code == 200
-    assert '/dashboard/documents/doc-' in admin.get('/dashboard/events/DEMO-008').text
+    assert admin.get('/dashboard/events/DEMO-008').status_code == 404
+    assert preview.get('/dashboard/events/DEMO-008').status_code == 200
+    assert login(library).get('/employee/documents').status_code == 200
+    with library.app_context():
+        event_id = db.session.scalar(select(AuditEvent.id))
+    assert admin.get('/dashboard/events/' + event_id).status_code == 200
+    assert '/dashboard/manage-documents/doc-' in preview.get('/dashboard/events/DEMO-008').text
+    assert '/dashboard/documents/doc-' not in admin.get('/dashboard/events/' + event_id).text
 
 
 def test_failed_transactions_preserve_existing_rows_and_audit(library, monkeypatch, caplog):

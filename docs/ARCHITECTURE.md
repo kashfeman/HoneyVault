@@ -7,12 +7,105 @@ Milestone 6 adds the separate application factory and persistent database schema
 Milestone 7 adds authentication, CSRF and role-protected presentation routes.
 Milestone 8 adds secure employee document operations. Server-side document
 outcome auditing and a bounded administrator Document Activity page are now
-implemented. Detection, alerts and the older event history remain demonstrations.
+implemented. Milestones 9 and 10 add administrator document management, real rule
+evaluation, alerts, investigations and database-backed event history/analytics.
+Earlier milestone sections record historical boundaries; the Milestone 10 section
+below describes current behavior. The public port 5000 preview remains fictional.
 Build a small Flask application backed by SQLite for a controlled university
 demonstration within 10–14 days. Avoid distributed services, background workers,
 and machine-learning infrastructure unless a demonstrated need arises.
 
 ## Module boundaries
+
+### Milestone 10 implementation (current)
+
+`app/detection/engine.py` evaluates genuine employee `document.preview` and
+`document.download` outcomes. It reuses the existing DetectionRule/Alert models
+and alert_events association; no tables, columns or migrations were added.
+`app/detection/views.py` supplies the authenticated overview, Security Alerts,
+Event History, investigation, review and rule settings. Registration replaces
+only this application's shared fixture views; the public preview blueprint and
+its fictional alerts/events remain unchanged. New templates under `security/`
+reuse the navy/cyan layout and existing CSS without frontend simulation handlers.
+
+The explicit `init-detection-rules` CLI inserts missing default IDs without
+overwriting existing settings. There is no startup setup or destructive migration.
+Rules have parameters `{kind, threshold, window_seconds}`, a Low/Medium/High
+severity and enabled state. Supported kinds/defaults are decoy (each successful
+decoy event, High), repeated_access (same actor/document, 5/300s, Low), denied
+(same actor across known documents, 3/300s, Medium), downloads (same actor across
+documents, 10/300s, Medium). Thresholds are bounded 1–100, windows 10–86400s;
+decoy threshold is one. Unknown/legacy structures and critical severity are
+preserved but ignored by this evaluator. At most 100 rules in ID order execute.
+
+Time-window rules use epoch-aligned, fixed UTC intervals `[start,end)` rather
+than rolling windows. Only qualifying events at or before the evaluated event's
+UTC timestamp contribute. Queries filter actor, action, outcome and document
+scope; evidence is deterministically ordered by timestamp/UUID and bounded to
+the threshold. Actor must currently have employee role. Denied events must have
+a validated document reference. Missing/invalid IDs, missing files, errors,
+listings, admin operations and review/configuration actions do not trigger rules.
+Decoy classification remains separate from employee sensitivity/status policy.
+Rules never authorize access and no detection result is exposed to employees.
+
+Stable UUID5 identifiers encode rule+event for decoys or rule+actor+scope+window
+for threshold rules. SQLite `INSERT ON CONFLICT DO NOTHING` handles concurrent
+evaluation/retries without overwriting existing alert facts. Alert and evidence
+insertions share one transaction. Different rules can legitimately signal the
+same event. Threshold alerts freeze the first qualifying evidence sample; later
+events do not create another alert within that same rule/scope/window.
+
+`audit.recording.record_outcome` retains its fail-closed audit transaction:
+audit failure rolls back and blocks document delivery with safe 503. Once that
+genuine event is durable, synchronous evaluation runs in a separate transaction.
+Detection database failures roll back alerts and links, retain the audit record,
+log a generic replay-required error without SQL parameters, and allow the
+authorized response. Thus a crash/failure between commits can leave an event
+unevaluated, never a half-linked alert or deleted audit. There is no background
+retry or durable evaluated marker. The explicit `replay-detection --since ...
+--until ...` CLI processes up to 10000 access events in a chosen UTC range,
+chronologically, committing per event; narrowed ranges and safe reruns recover
+failures. Replay uses current rule configuration, actor roles and document decoy
+flags, not historical snapshots. Startup never silently replays older records.
+
+Admin-only routes are `/dashboard`, `/dashboard/alerts[/<uuid>]`,
+`/dashboard/events[/<uuid>]`, GET/POST `/dashboard/detection-rules`, and POST
+`/dashboard/alerts/<uuid>/review`. Existing `/dashboard/document-activity` remains
+the document-only history. All reads enforce server-side admin authorization;
+POSTs retain global CSRF. Lists/evidence use 25 rows/page with page cap 1000;
+event details cap related alerts at 100. Filters use bound SQL parameters and
+literal wildcard escaping; UTC minute bounds are validated. Templates receive
+explicit metadata projections, never storage references, passwords or contents.
+Only the existing authorized inventory preview deliberately displays file text.
+
+Review uses a conditional unreviewed→reviewed update. The status update,
+administrator-attributed `alert.review` event and its alert_events link commit
+together; retries/concurrent repeated reviews do not duplicate history. Review
+events have rule/document references and server UTC time. Rule settings updates
+record `rule.update` atomically. These actions are not fed back into document
+detection. Historical events and alert explanations are never edited/deleted
+through this UI. Notes, reopening and rule-kind creation are out of scope.
+
+The authenticated overview uses SQL aggregates for alert totals, severities and
+unreviewed counts; real document list/preview/download outcomes populate recent
+events and six four-hour chart groups over the latest 24 UTC clock hours through
+now. It includes errors/denials as outcomes and does not pair synthetic
+request/response fixtures. Legacy critical alerts remain visible/countable,
+although this engine only emits Low/Medium/High. Port 5000 remains clearly
+labeled fictional. The authenticated Demo document library remains a labeled
+read-only presentation example; management uses real inventory.
+
+Tests in `test_detection.py` cover real preview/download signals, thresholds,
+time boundaries/scopes, UTC evidence, severities, concurrency/deduplication,
+legacy config safety, replay, partial transaction failures, role/CSRF boundaries,
+review attribution, filters/pagination, content exclusion and an end-to-end
+synthetic creation/access/review scenario. All tests use isolated SQLite/private
+storage. README contains exact PowerShell setup, test and manual demo commands.
+The local SQLite store is not tamper-proof, current metadata is not a historical
+snapshot, fixed windows miss boundary-spanning bursts, and successful response
+preparation does not establish human reading, download completion or intent.
+
+### Repository module map
 
 | Location | Planned responsibility |
 | --- | --- |
@@ -21,11 +114,11 @@ and machine-learning infrastructure unless a demonstrated need arises.
 | `app/documents/` | Document metadata, synthetic generation, and authorized preview/download |
 | `app/audit/` | Consistent event recording for requests, outcomes, and denials |
 | `app/detection/` | Deterministic event correlation, severity assignment, and explained alerts |
-| `app/dashboard/` | Admin-only document, event, alert, filter, and investigation views |
+| `app/detection/views.py` | Real administrator alerts, investigations, rule settings, event history and metrics |
 | `app/templates/` | Shared layouts and future server-rendered pages |
 | `app/static/` | Public CSS, JavaScript, and image assets only |
 | `tests/` | Authorization, document access, audit, rule, and demo scenario tests |
-| `scripts/` | Explicit database setup and repeatable synthetic demo seed/reset utilities |
+| `scripts/` | Isolated public frontend preview and synthetic presentation fixtures |
 | `docs/` | Architecture, security assumptions, evaluation, and developer guidance |
 
 Use Flask blueprints for feature routes when implemented. Keep security checks
@@ -82,9 +175,8 @@ Use temporary databases and isolated storage for automated tests. Test direct
 URL access, role denials, traversal attempts, safe previews, UTC audit outcomes,
 rule boundaries, repeated attempts, and benign comparison activity.
 
-Demo utilities should create predictable synthetic fixtures and reset only the
-designated demo database and storage. Document reset effects and execution
-commands when those utilities exist. Keep runtime artifacts out of source
+Explicit setup adds missing synthetic fixtures or default rules without resetting
+existing data. Do not reset the development database or its storage. Keep runtime artifacts out of source
 control, and keep unrelated files and Git history intact.
 
 ## Decisions to review before implementation
@@ -508,12 +600,7 @@ Decoy status neither changes that policy nor adds content markers. Administrator
 must choose fictional filenames without real information or classification hints.
 There is no free-form authoring or upload path that could introduce external data.
 
-Navigation uses the dedicated recorded Document Activity page, labels Alert
-Severity and Recent Events as Overview shortcuts, and labels the separate fixture
-library as a demo. Authenticated demo alert/event document references link to the
-fixture library rather than real inventory UUID endpoints; port 5000 links retain
-their original behavior. Security alerts, event history and charts remain authored
-demonstrations with explicit disclosure; rules/detection/investigations are absent.
+Navigation uses dedicated database-backed Alert Severity, Recent Events and Document Activity pages. The authenticated fixture library is clearly separate from the database inventory. Security alerts, event history, rule configuration and investigations use recorded application data; the separate public preview retains its fixtures.
 
 No schema/migration/reset is required. Existing records/files/accounts/history
 remain intact. Tests in `tests/test_management.py` cover real creation/edits,
@@ -567,3 +654,14 @@ atomic publication, concurrent publishers, replacement-file preservation and
 historical-file retention. Existing authentication, CSRF, document, management,
 audit and public-preview suites remain in place. README includes precise manual
 steps using separate administrator/employee sessions and isolated fault tests.
+
+## Milestone 10.1 navigation integration
+
+The authenticated administrator severity route aggregates Alert rows by severity
+and review state and links to filtered alerts. The recent-events route queries the
+latest 25 AuditEvent rows with current actor and document names and links to the
+full paginated history. Both use the existing administrator guard and security
+workspace database error handling. Alert investigation and CSRF-protected review
+continue to use the existing transactional review audit trail. The administrator
+fixture library and database-backed management inventory explicitly link to each
+other and identify their different data sources. The public preview remains separate.

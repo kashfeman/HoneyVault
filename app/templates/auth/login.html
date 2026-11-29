@@ -8,7 +8,7 @@
   <main id="main" class="login-main" tabindex="-1"><div class="login-card">
     <p class="eyebrow">HONEYVAULT WORKSPACE</p><h2>Sign in</h2>
     <p class="muted">Use a local account created by the demo administrator.</p>
-    <div class="notice login-notice"><div><strong>Authenticated university demonstration</strong><p>Access requires an active account. Documents and administrator records remain fictional; monitoring and detection are not operational.</p></div></div>
+    <div class="notice login-notice"><div><strong>Authenticated university demonstration</strong><p>Access requires an active account. Document content is synthetic. Server-recorded document activity can generate administrator review signals when detection rules are enabled.</p></div></div>
     {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
     <form action="{{ url_for('login') }}" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

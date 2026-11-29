@@ -45,3 +45,19 @@
   .admin-filters > div { flex-basis: 100%; }
   .admin-context { margin-top: 0; }
 }
+
+/* Database-backed alert summary */
+.severity-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 18px; margin-bottom: 24px; }
+.severity-stat { display: flex; flex-direction: column; min-width: 0; border-top: 3px solid var(--cyan); transition: border-color .15s, background .15s; }
+.severity-stat:hover { background: var(--surface-raised); border-color: var(--cyan); }
+.severity-stat-label { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.severity-stat .metric-value { display: block; color: var(--text); margin: 16px 0 12px; }
+.severity-stat-link { margin-top: auto; color: var(--cyan); font-size: .75rem; font-weight: 600; }
+.severity-indicator { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); flex-shrink: 0; }
+.severity-stat-high .severity-indicator { background: #f08c9c; }
+.severity-stat-medium .severity-indicator { background: #eac083; }
+.severity-stat-low .severity-indicator { background: #70cfb8; }
+.severity-stat-critical .severity-indicator { background: #d5a5fa; }
+.severity-stat-reviewed .severity-indicator { background: #82baff; }
+.severity-stat-unreviewed .severity-indicator { background: #ffc073; }
+@media (max-width: 640px) { .severity-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .severity-stat-label { flex-wrap: wrap; } }

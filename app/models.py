@@ -1,4 +1,4 @@
-"""Persistence only; no authentication, event writer, or rule engine."""
+"""Existing persistence schema shared by authentication, auditing and detection."""
 from datetime import datetime, timezone
 from uuid import uuid4
 from flask_login import UserMixin

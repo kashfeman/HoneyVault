@@ -1,0 +1,24 @@
+{% extends 'layouts/dashboard.html' %}
+{% from 'components/ui.html' import heading %}
+{% block title %}Alert severity{% endblock %}
+{% block content %}
+{{ heading('RECORDED APPLICATION SECURITY', 'Alert severity', 'Database alert distribution and review status.') }}
+<section class="severity-summary" aria-label="Alert statistics">
+  <a class="card metric severity-stat severity-stat-total" href="{{ url_for('admin_preview.alerts') }}">
+    <span class="severity-stat-label">Total alerts</span><strong class="metric-value">{{ total }}</strong><span class="severity-stat-link">View all alerts <span aria-hidden="true">?</span></span>
+  </a>
+  {% for severity in ['high', 'medium', 'low', 'critical'] %}
+  <a class="card metric severity-stat severity-stat-{{ severity }}" href="{{ url_for('admin_preview.alerts', severity=severity) }}">
+    <span class="severity-stat-label"><span class="severity-indicator" aria-hidden="true"></span>{{ severity|capitalize }}</span><strong class="metric-value">{{ counts.get(severity, 0) }}</strong><span class="severity-stat-link">View {{ severity }} alerts <span aria-hidden="true">?</span></span>
+  </a>
+  {% endfor %}
+  {% for state in ['reviewed', 'unreviewed'] %}
+  <a class="card metric severity-stat severity-stat-{{ state }}" href="{{ url_for('admin_preview.alerts', status=state) }}">
+    <span class="severity-stat-label"><span class="severity-indicator" aria-hidden="true"></span>{{ state|capitalize }}</span><strong class="metric-value">{{ states.get(state, 0) }}</strong><span class="severity-stat-link">View {{ state }} alerts <span aria-hidden="true">?</span></span>
+  </a>
+  {% endfor %}
+</section>
+{% if counts.keys()|reject('in', ['low', 'medium', 'high', 'critical'])|list or states.keys()|reject('in', ['reviewed', 'unreviewed'])|list %}
+<section class="card"><h2>Other stored values</h2><p class="muted">{% for severity, count in counts.items() if severity not in ['low', 'medium', 'high', 'critical'] %}{{ severity }}: {{ count }}. {% endfor %}{% for state, count in states.items() if state not in ['reviewed', 'unreviewed'] %}{{ state }}: {{ count }}. {% endfor %}</p></section>
+{% endif %}
+{% endblock %}

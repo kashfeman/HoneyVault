@@ -4,6 +4,7 @@
 {% block title %}Document library{% endblock %}
 {% block content %}
 {{ heading('WORKSPACE RESOURCES', 'Document library', 'Browse fictional business documents, from everyday guides to planning resources.') }}
+{% if admin and config.get('AUTHENTICATED_APP') %}<aside class="notice"><div><strong>Fixed demo fixtures</strong><p>These sample cards are not database documents and do not reflect the employee library. <a class="inline-link" href="{{ url_for('admin_preview.inventory') }}">Open database-backed document management</a>.</p></div></aside>{% endif %}
 <div class="library-disclosure">{{ notice() }}</div>
 <form class="card library-filters" method="get" action="{{ '/dashboard' if admin else '/employee' }}/documents" role="search" aria-label="Search demo documents">
   <div class="search-field"><label for="document-search">Search documents</label><input id="document-search" type="search" name="q" value="{{ query }}" maxlength="120" placeholder="{{ 'Search filename, category or format' if secure_library else 'Search title, description or team' }}"></div>

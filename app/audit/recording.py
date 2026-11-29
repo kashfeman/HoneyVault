@@ -34,15 +34,25 @@ def record_outcome(action, actor_id, document_id, status):
                 visible_documents().where(Document.id == document.id)
             ).scalar_one_or_none() is not None
             outcome = "denied" if document is not None and not eligible else "unavailable"
-        db.session.add(AuditEvent(actor_id=actor_id,
+        event = AuditEvent(actor_id=actor_id,
                                   document_id=document.id if document else None,
-                                  action=action, outcome=outcome))
+                                  action=action, outcome=outcome)
+        db.session.add(event)
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
         # Exception strings can contain SQL parameters; do not log them.
         current_app.logger.error("Document audit persistence failed; response blocked.")
         abort(503)
+    # Preserve the genuine audit outcome even when detection is unavailable.
+    # Alerts and their evidence commit together; replay can safely retry them.
+    from ..detection.engine import evaluate
+    try:
+        evaluate(event)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.error("Detection persistence failed; audit retained. Replay required.")
 
 
 def audit_document(action):

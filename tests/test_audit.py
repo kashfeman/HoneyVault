@@ -298,7 +298,7 @@ def test_activity_and_records_exclude_contents_paths_and_security_metadata(libra
     for secret in ("BODY-CANARY", "SECRET-CANARY", "private-canary.txt", reference,
                    library.config["DOCUMENT_STORAGE_ROOT"], "storage_reference", "is_decoy", "password_hash"):
         assert secret not in page.text + str(events(library))
-    for path, disclosure in (("/dashboard/alerts", "No rules are evaluated"),
-                             ("/dashboard/events", "not real server logs"),
-                             ("/dashboard", "fictional document interactions")):
+    for path, disclosure in (("/dashboard/alerts", "No fictional alerts are included"),
+                             ("/dashboard/events", "genuine recorded outcomes"),
+                             ("/dashboard", "Recent real document-access events")):
         assert disclosure in login(library, "admin").get(path).text
