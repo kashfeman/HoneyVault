@@ -3,11 +3,25 @@
 {% from 'security/components.html' import events_table %}
 {% block title %}Security overview{% endblock %}
 {% block content %}
-{{ heading('RECORDED APPLICATION SECURITY', 'Security overview', 'Real SQLite metrics from server-recorded activity with synthetic university documents.') }}
-<p class="page-context">Local demonstration &middot; Synthetic documents &middot; Real server-recorded activity. Rule signals require review; they do not prove intent. Updated <time datetime="{{ now|utc_iso }}" title="{{ now|utc_iso }} UTC">{{ now|pkt }}</time>.</p>
-<aside class="context-strip" role="status"><strong>Detection recovery</strong> <span>Pending: {{ recovery.get('pending', 0) }} &middot; Failed: {{ recovery.get('failed', 0) }} &middot; Completed: {{ recovery.get('completed', 0) }}. Recovery requires the administrator to run the bounded recover-detection CLI command.</span></aside>
+{{ heading('RECORDED APPLICATION SECURITY', 'Security overview', 'Recorded activity and security signals across the local workspace.') }}
+<p class="page-context">Local demonstration &middot; Synthetic documents. Rule signals require review; they do not prove intent. Updated <time datetime="{{ now|utc_iso }}" title="{{ now|utc_iso }} UTC">{{ now|pkt }}</time>.</p>
+<aside class="context-strip" role="status"><strong>Detection recovery</strong> <span>Pending: {{ recovery.get('pending', 0) }} &middot; Failed: {{ recovery.get('failed', 0) }} &middot; Completed: {{ recovery.get('completed', 0) }}. Review pending or failed work; recovery uses the CLI.</span></aside>
 <section class="metrics" aria-label="Database security metrics">{% for label, value, destination in [('Generated alerts', total, 'admin_preview.alerts'), ('Unreviewed alerts', unreviewed, 'admin_preview.alerts'), ('High severity', counts.get('high',0), 'admin_preview.alerts'), ('Medium / Low severity', counts.get('medium',0)|string + ' / ' + counts.get('low',0)|string, 'admin_preview.alerts')] %}<article class="card metric"><h2><a href="{{ url_for(destination) }}">{{ label }}</a></h2><p class="metric-value">{{ value }}</p><p class="muted">Actual stored alert records</p></article>{% endfor %}</section>
-<div class="insight-grid"><section class="card" id="activity"><h2>Document activity</h2><p class="muted">Last 24 UTC clock hours through now, grouped in four-hour UTC intervals with Pakistan-time labels; includes list, preview and download outcomes.</p>{% if trend|sum(attribute=1) %}<div class="bar-chart" role="img" aria-label="Four-hour groups of real document outcomes. {% for time, count in trend %}{{ time|pkt }}: {{ count }}. {% endfor %}">{% for time, count in trend %}<div class="bar-group"><div class="bars"><span class="bar sample" style="--height: {{ count / maximum * 100 }}%"></span></div><span title="{{ time|utc_iso }} UTC">{{ time|pkt_clock }}</span></div>{% endfor %}</div>{% else %}<p class="chart-empty">No document activity recorded in the last 24 UTC clock hours.</p>{% endif %}<a class="inline-link" href="{{ url_for('audit.document_activity') }}">Recorded document activity</a></section>
+<div class="insight-grid"><section class="card activity-card" id="activity" aria-labelledby="activity-title">
+  <div class="section-heading"><div><h2 id="activity-title">Document activity</h2><p class="muted">Last 24 UTC clock hours &middot; Four-hour intervals &middot; Pakistan-time labels</p></div></div>
+  {% set active = trend|selectattr('1')|list %}
+  {% if not active %}
+  <p class="chart-empty">No document activity recorded in the last 24 UTC clock hours.</p>
+  {% elif active|length == 1 %}
+  <div class="activity-sparse"><p class="activity-sparse-count">{{ active[0][1] }} <span>{{ 'outcome' if active[0][1] == 1 else 'outcomes' }}</span></p><p>Recorded in the four-hour interval starting <time datetime="{{ active[0][0]|utc_iso }}" title="{{ active[0][0]|utc_iso }} UTC">{{ active[0][0]|pkt }}</time>.</p><p class="muted">No other list, preview or download outcomes in this 24-hour view.</p></div>
+  {% else %}
+  <p class="activity-chart-note">Recorded list, preview and download outcomes, including denials and errors.</p>
+  <ol class="activity-chart" aria-label="Document outcomes by four-hour interval, starting at the times shown in Pakistan time">
+  {% for time, count in trend %}<li><time datetime="{{ time|utc_iso }}" title="{{ time|utc_iso }} UTC" aria-label="Interval starts {{ time|pkt }}">{{ time|pkt_clock }}</time><span class="activity-track" aria-hidden="true"><span class="activity-fill" style="--activity-width: {{ count / maximum * 100 }}%"></span></span><span class="activity-count">{{ count }}<span class="sr-only"> {{ 'outcome' if count == 1 else 'outcomes' }}</span></span></li>{% endfor %}
+  </ol>
+  {% endif %}
+  <a class="inline-link" href="{{ url_for('audit.document_activity') }}">Recorded document activity</a>
+</section>
 <section class="card severity-card" id="severity"><h2>Alert severity</h2><p class="severity-total"><strong>{{ total }}</strong> generated alerts</p>{% for severity in ['high','medium','low','critical'] %}<div class="severity-row">{{ badge(severity|capitalize, severity) }} {{ counts.get(severity,0) }}</div>{% endfor %}<p class="muted">Critical is a preserved legacy schema value. This engine generates only Low, Medium and High.</p><a href="{{ url_for('detection_rules') }}">Configure detection rules</a></section></div>
 <section class="card events-card" id="events"><h2>Recent real document-access events</h2>{{ events_table(records) }}<a class="inline-link" href="{{ url_for('admin_preview.events') }}">Full event history</a></section>
 {% endblock %}
