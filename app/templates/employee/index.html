@@ -6,8 +6,8 @@
 <div class="heading-row">{{ heading('YOUR DEMO WORKSPACE', 'Welcome, demo teammate.', 'Find the resources you need for a productive day.') }}<a class="button button-primary" href="/employee/documents">Browse documents →</a></div>
 {{ notice() }}
 <section class="metrics employee-metrics" aria-label="Library summary">
-{{ metric('Library documents', total, 'Fictional business resources') }}
-{{ metric('Categories', categories|length, 'People, finance, planning and operations', 'blue') }}
+{{ metric('Library documents' if secure_library else 'Sample documents', total, 'Available database documents' if secure_library else 'Fixed sample documents') }}
+{{ metric('Categories', categories|length, 'Categories in the library', 'blue') }}
 {{ metric('Document formats', document_formats if secure_library else '2', 'CSV tables and plain text', 'purple') }}
 </section>
 <section class="card employee-welcome"><div><p class="eyebrow">EVERYTHING IN ONE PLACE</p><h2>Your team's resource shelf</h2><p class="muted">Browse sample working guides, schedules and planning documents. Every preview uses fictional content{% if config.get('AUTHENTICATED_APP') %} and requires an employee account{% else %} and opens without an account{% endif %}.</p></div><a class="button" href="/employee/documents?category=People">Explore people resources →</a></section>

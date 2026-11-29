@@ -1,19 +1,23 @@
 ﻿"""Real rule evaluation, durable evidence, investigation security and recovery."""
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
+from test_documents import (
+    library,  # noqa: F401 - imported pytest fixture
+    login,
+    records,
+)
 
-from app.detection.engine import configuration, evaluate, install_defaults
+from app.detection.engine import configuration, evaluate
 from app.extensions import db
 from app.models import Alert, AuditEvent, DetectionRule, Document, User, alert_events
 from scripts.preview_frontend import create_preview_app
-from test_documents import library as library, login, records
 
-WHEN = datetime(2026, 11, 16, 12, tzinfo=timezone.utc)
+WHEN = datetime(2026, 11, 16, 12, tzinfo=UTC)
 
 
 def token(response):
@@ -23,7 +27,7 @@ def token(response):
 def setup_rule(app, kind="decoy", threshold=1, seconds=300, severity="high"):
     with app.app_context():
         rule = DetectionRule(id="test-rule", name="Test detection rule", severity=severity,
-            enabled=True, parameters=dict(kind=kind, threshold=threshold, window_seconds=seconds))
+            enabled=True, parameters={'kind': kind, 'threshold': threshold, 'window_seconds': seconds})
         db.session.add(rule)
         db.session.commit()
     return "test-rule"
@@ -47,7 +51,7 @@ def test_real_decoy_access_creates_linked_utc_alert(library, tail, action):
     setup_rule(library)
     identifier = next(i for i, _, decoy in records(library) if decoy)
     client = login(library)
-    before = datetime.now(timezone.utc)
+    before = datetime.now(UTC)
     response = client.get("/employee/documents/" + identifier + tail,
         query_string={"actor_id": "999", "severity": "low", "timestamp": "2000-01-01"})
     assert response.status_code == 200
@@ -252,15 +256,15 @@ def test_rule_configuration_validation_and_audit(library):
     setup_rule(library, "repeated_access", 5, 300, "low")
     admin = login(library, "admin")
     csrf = token(admin.get("/dashboard/detection-rules"))
-    values = dict(csrf_token=csrf, rule_id="test-rule", threshold="3", window_seconds="60", severity="medium", enabled="yes")
+    values = {'csrf_token': csrf, 'rule_id': "test-rule", 'threshold': "3", 'window_seconds': "60", 'severity': "medium", 'enabled': "yes"}
     assert admin.post("/dashboard/detection-rules", data={}).status_code == 400
-    for changed in (dict(threshold="0"), dict(threshold="101"), dict(window_seconds="9"),
-                    dict(window_seconds="86401"), dict(severity="critical"), dict(kind="decoy"), dict(enabled="true")):
+    for changed in ({'threshold': "0"}, {'threshold': "101"}, {'window_seconds': "9"},
+                    {'window_seconds': "86401"}, {'severity': "critical"}, {'kind': "decoy"}, {'enabled': "true"}):
         assert admin.post("/dashboard/detection-rules", data={**values, **changed}).status_code == 400
     assert admin.post("/dashboard/detection-rules", data=values).status_code == 303
     with library.app_context():
         rule = db.session.get(DetectionRule, "test-rule")
-        assert configuration(rule) == dict(kind="repeated_access", threshold=3, window_seconds=60)
+        assert configuration(rule) == {'kind': "repeated_access", 'threshold': 3, 'window_seconds': 60}
         assert rule.enabled and rule.severity == "medium"
         event = db.session.scalar(select(AuditEvent))
         assert event.action == "rule.update" and event.actor.username == "admin"
@@ -354,10 +358,10 @@ def test_concurrent_same_event_has_one_alert_and_one_evidence_link(library):
 
 @pytest.mark.parametrize("parameters,severity", [
     ({}, "high"), ([], "high"),
-    (dict(kind="decoy", threshold=True, window_seconds=300), "high"),
-    (dict(kind="decoy", threshold=2, window_seconds=300), "high"),
-    (dict(kind="decoy", threshold=1, window_seconds=300), "critical"),
-    (dict(kind="execute", threshold=1, window_seconds=300), "high"),
+    ({'kind': "decoy", 'threshold': True, 'window_seconds': 300}, "high"),
+    ({'kind': "decoy", 'threshold': 2, 'window_seconds': 300}, "high"),
+    ({'kind': "decoy", 'threshold': 1, 'window_seconds': 300}, "critical"),
+    ({'kind': "execute", 'threshold': 1, 'window_seconds': 300}, "high"),
 ])
 def test_unsupported_legacy_configurations_are_preserved_and_not_executed(library, parameters, severity):
     with library.app_context():
@@ -395,6 +399,7 @@ def test_detection_commit_failure_keeps_audit_and_recovers(library, monkeypatch)
 
 def test_synthetic_creation_to_alert_review_end_to_end_no_content_leak(library):
     from pathlib import Path
+
     from test_management import create
 
     assert library.test_cli_runner().invoke(args=["init-detection-rules"]).exit_code == 0

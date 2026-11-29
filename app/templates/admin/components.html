@@ -1,8 +1,8 @@
 {% from 'components/ui.html' import badge %}
 {% macro filters_form(endpoint, query, choices, filters, dates=false) %}
-<form class="card library-filters admin-filters" action="{{ url_for(endpoint) }}" method="get" role="search" aria-label="Filter demo records">
-  <div class="search-field"><label for="record-search">Search demo records</label><input id="record-search" name="q" type="search" value="{{ query }}" maxlength="120" placeholder="Search ID, document or fictional actor"></div>
-  {% for key, values in choices.items() %}<div><label for="filter-{{ key }}">{{ key|capitalize }}</label><select id="filter-{{ key }}" name="{{ key }}"><option value="">All {{ key }} values</option>{% for value in values %}<option {% if filters[key] == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>{% endfor %}
+<form class="card library-filters admin-filters" action="{{ url_for(endpoint) }}" method="get" role="search" aria-label="{{ 'Filter database records' if config.get('AUTHENTICATED_APP') else 'Filter demo records' }}">
+  <div class="search-field"><label for="record-search">{{ 'Search database documents' if config.get('AUTHENTICATED_APP') else 'Search demo records' }}</label><input id="record-search" name="q" type="search" value="{{ query }}" maxlength="120" placeholder="{{ 'Search filename or document ID' if config.get('AUTHENTICATED_APP') else 'Search ID, document or fictional actor' }}"></div>
+  {% for key, values in choices.items() %}<div><label for="filter-{{ key }}">{{ key|capitalize }}</label><select id="filter-{{ key }}" name="{{ key }}"><option value="">All</option>{% for value in values %}<option {% if filters[key] == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>{% endfor %}
   {% if dates %}{% for key, label in [('start', 'From (UTC)'), ('end', 'Through (UTC)')] %}<div><label for="filter-{{ key }}">{{ label }}</label><input id="filter-{{ key }}" type="datetime-local" name="{{ key }}" value="{{ request.args.get(key, '') }}" step="60"></div>{% endfor %}{% endif %}
   <button class="button button-primary" type="submit">Apply filters</button><a class="inline-link" href="{{ url_for(endpoint) }}">Clear filters</a>
 </form>

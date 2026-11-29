@@ -1182,3 +1182,15 @@ it does not overwrite available snapshots:
 The older Milestone 10 and 11.1 descriptions of replay and recovery policy are
 historical; this section supersedes them. Recovery remains manual, bounded and
 idempotent, and the original audit history and legacy alert facts remain intact.
+
+## Display time and filters
+
+Authenticated audit and alert pages display timezone-aware timestamps in
+Pakistan time using the IANA `Asia/Karachi` zone. The `tzdata` dependency supplies
+IANA rules on Windows; historical daylight-saving dates display their actual
+abbreviation (such as PKST), while current standard time displays PKT. UTC values
+remain in the database and in each time element's `datetime` and title attributes.
+The Event History and Document Activity date filters remain **UTC**; their end
+minute remains inclusive. Dashboard chart bins remain aligned to UTC clock hours,
+with their labels displayed in Pakistan time. The separate public fixture preview
+continues to use its explicitly labeled fixed UTC sample times.
