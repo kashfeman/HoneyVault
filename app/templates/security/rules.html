@@ -3,7 +3,7 @@
 {% block title %}Detection rules{% endblock %}
 {% block content %}
 {{ heading('ADMINISTRATOR SETTINGS', 'Detection rules', 'Deterministic document activity signals. Changes affect future evaluation; existing alerts and audit records are preserved.') }}
-<p class="notice">Windows are fixed UTC intervals aligned to the Unix epoch, with an exclusive end. Adjacent windows do not combine. Decoy access generates one signal per successful event, not a finding of malicious intent. Up to 100 rules are evaluated in identifier order.</p>
+<p class="page-context">Windows use fixed UTC intervals with an exclusive end; adjacent windows do not combine. Each successful decoy access produces a review signal, not proof of intent. Up to 100 rules are evaluated in identifier order.</p>
 {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
 {% for rule in rules %}<section class="card"><h2>{{ rule.name }}</h2><p>{{ rule.id }} · {{ 'Enabled' if rule.enabled else 'Disabled' }}</p>
 {% if rule.id in supported %}<form class="library-filters admin-filters" method="post">

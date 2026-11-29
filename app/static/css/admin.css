@@ -86,3 +86,18 @@
 .admin-filters select { min-width: 0; }
 .admin-filters > div { min-width: min(100%, 180px); }
 .bar-group > span { text-align: center; white-space: nowrap; }
+
+/* Real activity is scaled to the busiest interval; zero intervals stay empty. */
+.activity-card .section-heading .muted { line-height: 1.5; }
+.activity-chart-note { color: var(--muted); font-size: .75rem; line-height: 1.5; margin-top: 16px; }
+.activity-chart { list-style: none; padding: 0; margin: 18px 0 22px; display: grid; gap: 10px; }
+.activity-chart li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 2.5rem; align-items: center; gap: 12px; color: var(--muted); font-size: .75rem; }
+.activity-chart time { font-variant-numeric: tabular-nums; }
+.activity-track { display: block; height: 12px; background: #243247; border-radius: 6px; overflow: hidden; }
+.activity-fill { display: block; width: var(--activity-width); height: 100%; border-radius: inherit; background: var(--cyan); }
+.activity-count { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.activity-sparse { margin: 20px 0 24px; padding: 18px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); font-size: .8rem; line-height: 1.5; }
+.activity-sparse-count { color: var(--cyan); font-size: 1.8rem; font-weight: 650; line-height: 1.2; margin-bottom: 8px; }
+.activity-sparse-count span { color: var(--muted); font-size: .8rem; font-weight: 500; }
+.activity-sparse .muted { margin-top: 5px; }
+@media (max-width: 640px) { .activity-chart li { grid-template-columns: 3rem minmax(0, 1fr) 2rem; gap: 8px; } }
