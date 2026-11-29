@@ -26,10 +26,190 @@ section supersedes earlier recovery, replay and migration details.
 No existing database is reset or seeded at startup. Default rules require explicit
 setup. Existing documents, accounts, audit records and rule settings are preserved.
 
-## Milestone 10: real rules, alerts and investigations
+## Delivery guide
 
-This section supersedes historical statements below that detection and alerts are
-unimplemented. No schema migration or dependency change is required: the existing
+See the [QA report](docs/FINAL_QA_REPORT.md), [5–8 minute demo script](docs/DEMO_SCRIPT.md)
+and [delivery checklist](docs/DELIVERY_CHECKLIST.md) for verification and handover.
+
+### Installation and local run
+
+Use Python 3.12 and Node.js 22 or later for the JavaScript checks. From the project
+root in PowerShell, install the Python dependencies:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+For an **existing installation**, keep its existing database and private document
+files. Set `DATABASE_PATH` only if that installation uses a non-default database;
+the default is `instance/honeyvault.sqlite3`. Set the same private `SECRET_KEY`
+used previously (at least 32 characters), then run:
+
+```powershell
+$env:HONEYVAULT_ENV = "development" # local HTTP only
+.\.venv\Scripts\python.exe run.py
+```
+
+Open `http://127.0.0.1:5001` and sign in with an existing account. Never paste a
+password or signing key into documentation. Changing the signing key invalidates
+existing sessions. The development setting disables Secure cookies for local HTTP;
+other environments require HTTPS. Configuration is read from environment variables;
+`.env` is not loaded automatically.
+
+If `/` and `/login` return 503 while `/health` returns 200, check the server's
+startup output: a missing or shorter-than-32-character `SECRET_KEY` prevents
+authenticated routes from running. Stop the server, provide the existing private
+key in the same terminal, and restart it. For localhost HTTP, also set
+`HONEYVAULT_ENV` as shown above so the browser can send the session cookie. Do not
+print the key or generate a replacement if you need to preserve existing sessions.
+Set `DATABASE_PATH` in that terminal only when the installation uses a non-default
+database; a different database can contain different accounts and records. Do not
+run initialization or migration commands merely to troubleshoot this 503.
+
+For a **new, empty installation only**, in a separate project directory with its
+own `instance` directory, generate and securely retain a private `SECRET_KEY`, then
+run the following before starting the application. These commands are not a reset procedure for an
+existing installation. Account creation prompts for passwords; there are no default
+credentials. Create synthetic documents in the administrator interface afterward.
+
+```powershell
+$env:HONEYVAULT_ENV = "development"
+$env:SECRET_KEY = & .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
+# Save this key securely for subsequent runs without displaying it publicly.
+.\.venv\Scripts\python.exe -m flask --app app:create_app init-db
+.\.venv\Scripts\python.exe -m flask --app app:create_app init-detection-rules
+.\.venv\Scripts\python.exe -m flask --app app:create_app create-user --username demo.admin --role admin
+.\.venv\Scripts\python.exe -m flask --app app:create_app create-user --username demo.employee --role employee
+.\.venv\Scripts\python.exe run.py
+```
+
+Do not run initialization or seeding merely to start an existing installation.
+For an older database, back up both the database and private files first, identify
+the missing schema and follow the explicit Milestone 11.1/11.2 migration instructions
+below. Startup does not migrate data. Never assume `init-db` upgrades existing
+tables. The public port 5000 preview is separate and uses fictional data.
+
+### Provisioning additional local accounts
+
+Administrators can use **Employee accounts** in the protected dashboard to create,
+deactivate and reactivate employee accounts. Deactivation revokes their sessions;
+reactivation requires a fresh sign-in. These controls do not change administrator
+accounts or roles. Account changes record the acting administrator and action in
+the audit log; the current audit schema does not identify the target account.
+
+An authorized operator with access to the configured installation can create
+multiple employee or administrator accounts using the existing CLI. Confirm that
+the terminal points to the intended database and uses the existing configuration
+before running either command; these commands add accounts to that database.
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app:create_app create-user --username example.employee --role employee
+.\.venv\Scripts\python.exe -m flask --app app:create_app create-user --username example.admin --role admin
+```
+
+Choose unique usernames and enter each password at the hidden confirmation prompt;
+do not put passwords in command arguments. Usernames accept 1–80 letters, digits,
+dots, underscores or hyphens, and passwords must contain 12–1024 characters. Both
+roles use the same sign-in page. Creating an administrator is a privileged local
+operator action. Public registration creates pending employee requests only.
+
+### Employee registration and approval
+
+Signed-out visitors can choose **Create Employee Account**, submit a username and
+password, and wait for administrator approval. Pending and rejected accounts
+cannot sign in. An administrator reviews requests on **Employee accounts** and
+approves or rejects each request. Approved employees can sign in; deactivation
+revokes sessions and reactivation requires a new sign-in. Administrator-created
+employees continue to work. Account decisions record the acting administrator;
+the existing audit schema does not record the target account. Registration is
+rate-limited in process memory and is intended for a controlled local demo.
+
+For an existing database, the registration table requires an **explicit additive
+migration**. Stop Flask first. Back up the database and private document directory
+before proceeding. The example below uses the default SQLite path; if your installation
+uses `DATABASE_PATH`, replace the source with its actual path. It creates a uniquely
+named backup with SQLite's backup API, including committed WAL data:
+
+```powershell
+$env:HV_REGISTRATION_BACKUP = Join-Path (Get-Location) ("instance/honeyvault-before-registration-" + [guid]::NewGuid().ToString('N') + ".sqlite3")
+.\.venv\Scripts\python.exe -c "import os, sqlite3; from pathlib import Path; p=Path('instance/honeyvault.sqlite3').resolve(); s=sqlite3.connect(p.as_uri()+'?mode=ro',uri=True); d=sqlite3.connect(os.environ['HV_REGISTRATION_BACKUP']); s.backup(d); d.close(); s.close()"
+# Only after confirming the backup succeeded and DATABASE_PATH targets the intended database:
+.\.venv\Scripts\python.exe -m flask --app app:create_app init-employee-registration
+```
+
+Copy the existing `instance/documents` directory to a separate backup location as
+well (or back up your configured private storage directory). The migration may be
+run again to verify its schema; it preserves existing account flags. Restart Flask
+with the existing signing key and database configuration, open Employee accounts,
+and test registration with a fictional account. Until migration, registration
+submissions and the employee-account page cannot use the missing table. Fresh
+installations initialized with the current `init-db` include it automatically.
+
+### Features and presentation sequence
+
+The application includes administrator and employee accounts, role restrictions,
+synthetic document and decoy management, employee preview and download, audit
+history, rule-based detection, alert investigation and review, rule settings,
+severity and activity summaries, and durable detection recovery with historical
+decision context. Display times use the `Asia/Karachi` time zone (currently PKT;
+historical daylight-saving timestamps can show PKST); stored timestamps and
+explicit UTC filters remain UTC.
+
+For a presentation, use only fictional accounts and content. The steps below
+intentionally create genuine audit records and may generate alerts:
+
+1. Sign in as an administrator. Show Overview, Alert Severity and Recent Events,
+   then Document Management and the separately labeled example library.
+2. Create an active synthetic internal decoy document. Explain its classification
+   to the audience without displaying private account credentials.
+3. In a separate browser session, sign in as an employee; preview and download the
+   document. Explain that employee access is restricted by document status and
+   sensitivity, and that document actions are audited.
+4. Return to the administrator session. Open Security Alerts, investigate the
+   decoy alert and its evidence and decision context, then mark it reviewed. Show
+   Event History and the updated dashboard summaries.
+5. Show Detection Rules and the detection recovery status. If demonstrating edits,
+   archiving or reactivation, use the synthetic document and explain that these
+   actions change the demonstration inventory. Sign out of both sessions.
+
+### Delivery checklist and limitations
+
+- [ ] Confirm both roles can sign in and sign out, and that employee access to
+  administrator routes is denied.
+- [ ] With synthetic content, check create, edit, archive, reactivate, preview and
+  download; confirm audit entries, detection, investigation and review.
+- [ ] Check navigation, charts, PKT timestamps, empty states, keyboard focus and
+  table usability at desktop and mobile widths in a real browser.
+- [ ] Check detection recovery status and maintain backups of the database and
+  private files. Recovery is an explicit bounded CLI operation, not a background
+  worker; see Milestone 11.1/11.2 below before retrying or replaying events.
+- [ ] Run the Python and JavaScript tests described below in isolated test storage.
+
+```powershell
+$env:DATABASE_PATH = Join-Path $env:TEMP ("honeyvault-unused-" + [guid]::NewGuid().ToString("N") + ".sqlite3")
+$testTemp = Join-Path $env:TEMP ("honeyvault-tests-" + [guid]::NewGuid().ToString("N"))
+.\.venv\Scripts\python.exe -m pytest -q --basetemp $testTemp
+node --test tests/test_admin_interactions.cjs tests/test_document_views.cjs tests/test_navigation.cjs
+```
+
+Run these in a separate terminal: the temporary `DATABASE_PATH` remains set in that
+terminal until changed or removed. Test fixtures use isolated databases and storage.
+
+Historical snapshots cannot reconstruct context that was never recorded. Explicit
+current-policy replay can produce different decisions from historical evaluation.
+Detection uses fixed UTC windows and can miss a burst split across window boundaries;
+alerts are leads for human review, not proof of intent. There is no external alert
+notification or automatic recovery worker. The in-memory login rate limiter is
+process-local, and this local university demonstration is not a production security
+or deployment system. Keep private files and backups protected.
+
+## Milestone 10: real rules, alerts and investigations (historical)
+
+This historical section supersedes earlier statements that detection and alerts are
+unimplemented. Later milestones add schema and change recovery and replay; use the
+delivery guide and Milestone 11.2 instructions for the current behavior. At Milestone
+10, no schema migration or dependency change was required: the existing
 `DetectionRule`, `Alert`, `AuditEvent` and `alert_events` tables are reused. Startup
 does not create tables, install rules, evaluate history or change existing records.
 For a legacy database missing tables, `init-db` creates missing tables only.
@@ -215,8 +395,8 @@ $env:SECRET_KEY = & .\.venv\Scripts\python.exe -c "import secrets; print(secrets
 ```
 
 The account commands prompt for hidden passwords twice. Choose unique local demo
-passwords of 12-1024 characters; no password CLI option, seed credentials or public
-registration exists. Usernames allow 1-80 letters, digits, dots, underscores and
+passwords of 12-1024 characters; no password CLI option or seed credentials exist.
+This historical setup predates employee registration described above. Usernames allow 1-80 letters, digits, dots, underscores and
 hyphens. Duplicate usernames are rejected without changing existing accounts.
 Use only fictional account identities. No accounts are automatically created.
 `init-db` also adds the new `auth_session` table to an existing Milestone 6 database

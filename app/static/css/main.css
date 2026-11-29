@@ -42,3 +42,22 @@
 }
 
 .context-strip { padding: 10px 14px; margin: 16px 0 20px; border-left: 3px solid var(--cyan); border-radius: 5px; background: var(--surface-raised); color: var(--text); font-size: .8rem; line-height: 1.5; }
+
+.login-card form .login-submit { margin-top: 18px; }
+.sidebar > form { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.sidebar > form .button { width: 100%; }
+.account-section { margin-top: 18px; }
+.employee-sidebar > form { margin-top: auto; }
+.registration-card h1 { margin-bottom: 18px; }
+.registration-card .notice { margin: 18px 0 24px; padding: 16px 20px; }
+.registration-card .text-link { margin-top: 24px; }
+.account-metrics { margin-bottom: 8px; }
+.account-metrics .metric-value { margin: 8px 0 0; font-size: 1.8rem; }
+.account-count-note { margin-bottom: 20px; }
+.account-section .table-scroll { margin-top: 12px; }
+.account-section form { margin: 0; }
+@media (max-width: 900px) {
+  .employee-sidebar { display: flex; flex-direction: column; }
+  body:has(.menu-toggle:not([hidden])) .employee-sidebar.is-open { display: flex; flex-direction: column; }
+  .employee-sidebar > form { margin-top: 20px; }
+}

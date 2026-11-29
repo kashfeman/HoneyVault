@@ -103,6 +103,18 @@ def test_csrf_validation_and_configuration(auth_app):
     assert client.get("/health").json == {"status": "ok"}
 
 
+@pytest.mark.parametrize("key", [None, "test-key-123"])
+def test_missing_or_short_signing_key_is_reported_without_exposure(key, caplog):
+    app = create_app({"TESTING": True, "SECRET_KEY": key,
+                      "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"})
+    assert "SECRET_KEY is missing or shorter than 32 characters" in caplog.text
+    assert app.test_client().get("/").status_code == 503
+    assert app.test_client().get("/login").status_code == 503
+    assert app.test_client().get("/health").status_code == 200
+    if key:
+        assert key not in caplog.text
+
+
 @pytest.mark.parametrize("role", ["employee", "administrator"])
 def test_role_boundaries_and_all_admin_routes(auth_app, role):
     client = auth_app.test_client()
@@ -209,7 +221,7 @@ def test_cookie_tampering_and_no_write_routes(auth_app):
     token = csrf(client, "/dashboard")
     for path in ("/dashboard/manage-documents", "/dashboard/alerts", "/dashboard/events"):
         assert client.post(path, data={"csrf_token": token}).status_code == 405
-    assert client.get("/register").status_code == 404
+    assert client.get("/register").location == "/dashboard"
     assert client.get("/static/css/main.css").status_code == 200
     cookie_name = auth_app.config["SESSION_COOKIE_NAME"]
     cookie = client.get_cookie(cookie_name).value

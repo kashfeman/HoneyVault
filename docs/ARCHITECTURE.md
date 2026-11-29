@@ -2,6 +2,12 @@
 
 ## Scope and status
 
+Employee self-registration adds a separate `employee_registration` table via the
+explicit `init-employee-registration` command. Existing account activation flags
+remain unchanged. Pending and rejected requests cannot sign in; approval updates
+the request and employee account together. Earlier statements about absent public
+registration describe historical milestones. See the README for backup and migration.
+
 Milestones 2–5 supply frontend workspaces and an isolated local Flask preview.
 Milestone 6 adds the separate application factory and persistent database schema.
 Milestone 7 adds authentication, CSRF and role-protected presentation routes.
@@ -10,15 +16,16 @@ outcome auditing and a bounded administrator Document Activity page are now
 implemented. Milestones 9 and 10 add administrator document management, real rule
 evaluation, alerts, investigations and database-backed event history/analytics.
 Earlier milestone sections record historical boundaries; the Milestone 10 section
-below describes detection behavior; Milestone 11.1 supersedes its recovery and
-migration details. The public port 5000 preview remains fictional.
+below describes its original detection behavior; Milestones 11.1 and 11.2 supersede
+its recovery, historical context and migration details. The public port 5000 preview
+remains fictional.
 Build a small Flask application backed by SQLite for a controlled university
 demonstration within 10–14 days. Avoid distributed services, background workers,
 and machine-learning infrastructure unless a demonstrated need arises.
 
 ## Module boundaries
 
-### Milestone 10 implementation (current)
+### Milestone 10 implementation (historical)
 
 `app/detection/engine.py` evaluates genuine employee `document.preview` and
 `document.download` outcomes. It reuses the existing DetectionRule/Alert models

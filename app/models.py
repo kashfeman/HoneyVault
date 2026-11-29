@@ -65,6 +65,14 @@ class AuthSession(db.Model):
     expires_at = db.Column(UTCDateTime(), nullable=False, index=True)
 
 
+class EmployeeRegistration(db.Model):
+    """Registration state is separate from legacy account activation."""
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), primary_key=True)
+    state = db.Column(db.String(20), nullable=False, default="pending")
+    registered_at = db.Column(UTCDateTime(), nullable=False, default=utc_now)
+    __table_args__ = (db.CheckConstraint("state IN ('pending', 'approved', 'rejected')", name="valid_registration_state"),)
+
+
 class Document(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=new_id)
     filename = db.Column(db.String(255), nullable=False)

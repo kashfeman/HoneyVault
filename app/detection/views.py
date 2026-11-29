@@ -221,8 +221,11 @@ def overview():
     trend = [(start + timedelta(hours=n), sum(hourly.get(
         (start + timedelta(hours=h)).strftime("%Y-%m-%dT%H"), 0) for h in range(n, n + 4)))
         for n in range(0, 24, 4)]
+    trend_details = [(time, count, min(time + timedelta(hours=4), now), index == 5)
+                     for index, (time, count) in enumerate(trend)]
     return render_template("security/overview.html", counts=counts, total=sum(counts.values()),
-        unreviewed=unreviewed, recovery=recovery, records=recent, trend=trend, maximum=max([n for _, n in trend] + [1]), now=now)
+        unreviewed=unreviewed, recovery=recovery, records=recent, trend=trend, trend_details=trend_details,
+        maximum=max([count for _, count in trend] + [1]), now=now)
 
 
 @administrator

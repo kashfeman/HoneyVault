@@ -9,15 +9,16 @@
 <section class="metrics" aria-label="Database security metrics">{% for label, value, destination in [('Generated alerts', total, 'admin_preview.alerts'), ('Unreviewed alerts', unreviewed, 'admin_preview.alerts'), ('High severity', counts.get('high',0), 'admin_preview.alerts'), ('Medium / Low severity', counts.get('medium',0)|string + ' / ' + counts.get('low',0)|string, 'admin_preview.alerts')] %}<article class="card metric"><h2><a href="{{ url_for(destination) }}">{{ label }}</a></h2><p class="metric-value">{{ value }}</p><p class="muted">Actual stored alert records</p></article>{% endfor %}</section>
 <div class="insight-grid"><section class="card activity-card" id="activity" aria-labelledby="activity-title">
   <div class="section-heading"><div><h2 id="activity-title">Document activity</h2><p class="muted">Last 24 UTC clock hours &middot; Four-hour intervals &middot; Pakistan-time labels</p></div></div>
-  {% set active = trend|selectattr('1')|list %}
+  <p class="muted">Latest interval: {{ trend_details[-1][0]|pkt_clock }}–Now (through {{ now|pkt }}).</p>
+  {% set active = trend_details|selectattr('1')|list %}
   {% if not active %}
   <p class="chart-empty">No document activity recorded in the last 24 UTC clock hours.</p>
   {% elif active|length == 1 %}
-  <div class="activity-sparse"><p class="activity-sparse-count">{{ active[0][1] }} <span>{{ 'outcome' if active[0][1] == 1 else 'outcomes' }}</span></p><p>Recorded in the four-hour interval starting <time datetime="{{ active[0][0]|utc_iso }}" title="{{ active[0][0]|utc_iso }} UTC">{{ active[0][0]|pkt }}</time>.</p><p class="muted">No other list, preview or download outcomes in this 24-hour view.</p></div>
+  <div class="activity-sparse"><p class="activity-sparse-count">{{ active[0][1] }} <span>{{ 'outcome' if active[0][1] == 1 else 'outcomes' }}</span></p><p>Recorded in the four-hour interval starting <time datetime="{{ active[0][0]|utc_iso }}" title="{{ active[0][0]|utc_iso }} UTC">{{ active[0][0]|pkt }}</time> {{ 'through' if active[0][3] else 'until (excluding)' }} <time datetime="{{ active[0][2]|utc_iso }}">{{ active[0][2]|pkt }}</time>{{ ' (so far)' if active[0][3] else '' }}.</p><p class="muted">No other list, preview or download outcomes in this 24-hour view.</p></div>
   {% else %}
   <p class="activity-chart-note">Recorded list, preview and download outcomes, including denials and errors.</p>
   <ol class="activity-chart" aria-label="Document outcomes by four-hour interval, starting at the times shown in Pakistan time">
-  {% for time, count in trend %}<li><time datetime="{{ time|utc_iso }}" title="{{ time|utc_iso }} UTC" aria-label="Interval starts {{ time|pkt }}">{{ time|pkt_clock }}</time><span class="activity-track" aria-hidden="true"><span class="activity-fill" style="--activity-width: {{ count / maximum * 100 }}%"></span></span><span class="activity-count">{{ count }}<span class="sr-only"> {{ 'outcome' if count == 1 else 'outcomes' }}</span></span></li>{% endfor %}
+  {% for time, count, end, partial in trend_details %}{% set range_label = time|pkt ~ (' through ' if partial else ' until (excluding) ') ~ end|pkt ~ (', so far' if partial else '') ~ ': ' ~ count ~ (' outcome' if count == 1 else ' outcomes') %}<li title="{{ range_label }}"><time datetime="{{ time|utc_iso }}" aria-label="Interval starts {{ time|pkt }}">{{ time|pkt_clock }}</time><span class="activity-track" aria-hidden="true"><span class="activity-fill" style="--activity-width: {{ count / maximum * 100 }}%"></span></span><span class="activity-count" aria-hidden="true">{{ count }}</span><span class="sr-only">{{ range_label }}</span></li>{% endfor %}
   </ol>
   {% endif %}
   <a class="inline-link" href="{{ url_for('audit.document_activity') }}">Recorded document activity</a>
