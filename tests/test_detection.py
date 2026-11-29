@@ -192,7 +192,7 @@ def test_alert_failure_retains_audit_and_replay_recovers_without_duplicates(libr
     with library.app_context():
         assert count(AuditEvent) == 1 and count(Alert) == count(alert_events) == 0
     runner = library.test_cli_runner()
-    args = ["replay-detection", "--since", "2000-01-01T00:00:00Z", "--until", "2100-01-01T00:00:00Z"]
+    args = ["replay-detection", "--mode", "historical", "--since", "2000-01-01T00:00:00Z", "--until", "2100-01-01T00:00:00Z"]
     result = runner.invoke(args=args)
     assert result.exit_code == 0 and "generated 1 new alerts" in result.output
     assert "generated 0 new alerts" in runner.invoke(args=args).output

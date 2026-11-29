@@ -5,7 +5,7 @@
 A university Information Security demonstration using synthetic decoy documents.
 Stack: Python 3.12, Flask, Jinja2, HTML5, CSS3, vanilla JavaScript; SQLite and Flask-SQLAlchemy.
 
-## Current status: Milestone 11.1 detection recovery
+## Current status: Milestone 11.2 historical detection context
 
 The authenticated application on **port 5001** provides secure employee CSV/TXT
 access, administrator synthetic document/decoy management, genuine document audit
@@ -21,8 +21,8 @@ there. The authenticated **Demo document library** also remains a labeled,
 read-only presentation example; use **Document management** for real inventory.
 
 The sections for earlier milestones below describe their historical boundaries.
-The Milestone 10 section describes detection and alerts; the Milestone 11.1
-section supersedes its recovery and migration details.
+The Milestone 10 section describes detection and alerts. The Milestone 11.2
+section supersedes earlier recovery, replay and migration details.
 No existing database is reset or seeded at startup. Default rules require explicit
 setup. Existing documents, accounts, audit records and rule settings are preserved.
 
@@ -96,7 +96,7 @@ a bounded UTC range, without editing or deleting audit history:
 
 ```powershell
 # Choose the actual UTC interval containing the failed demonstration operation.
-.\.venv\Scripts\python.exe -m flask --app app:create_app replay-detection --since 2026-11-16T00:00:00Z --until 2026-11-17T00:00:00Z
+.\.venv\Scripts\python.exe -m flask --app app:create_app replay-detection --mode current --since 2026-11-16T00:00:00Z --until 2026-11-17T00:00:00Z
 ```
 
 Replay accepts at most 10000 document outcomes per invocation; narrow the interval
@@ -1118,9 +1118,67 @@ change or repeat review actions.
 
 Existing audit events predate the work table and are **not automatically
 backfilled or represented in its counts**; their prior evaluation state is unknown.
-Use the existing explicit `replay-detection --since ... --until ...` command only
+Use the existing explicit `replay-detection --mode current --since ... --until ...` command only
 if intentionally re-evaluating a known historical interval. Both retry and replay
 use current rule settings, actor roles and document classification; historical rule
 versioning is deferred to Milestone 11.2. A process crash rolls back the in-flight
 evaluation transaction, leaving committed work pending or failed. This is a local
 SQLite queue, with manual operation and no external notification or scheduler.
+
+## Milestone 11.2: historical detection context
+
+Before using this version with an existing database, stop the authenticated app,
+take a consistent SQLite backup, and confirm `DATABASE_PATH` identifies the
+intended initialized database with the Milestone 11.1 recovery table. Run:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app:create_app init-detection-history
+```
+
+The command adds `detection_snapshot` and `alert_context` tables if absent. It
+checks table shape and foreign keys; it does not alter or backfill existing rows.
+No migration runs at startup. A fresh database created with `init-db` includes
+both tables. The prior `init-detection-recovery` command remains for 11.1 and does
+not install these new tables. Document delivery requiring a snapshot fails closed
+if the history tables are unavailable.
+
+Each eligible audit event now commits a decision snapshot with its recovery work:
+actor role, document decoy classification/sensitivity/status, and up to the same
+100 enabled rules previously evaluated. Rule version is the SHA-256 digest of the
+canonical rule ID, name, enabled state, severity, and parameters; it is a content
+identifier, not a sequential revision. A retry uses this snapshot even after those
+values change. Newly generated alerts have a separate context recording the rule
+version, severity, threshold, window, event outcome/time and classification;
+the investigation page displays it. Existing alerts have an explicit unavailable
+notice rather than fabricated details. Rule identifiers, fixed windows, evidence
+selection and alert deduplication keys remain unchanged.
+
+Replay requires an explicit mode and bounded UTC range:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app:create_app replay-detection --mode historical --since 2026-11-16T00:00:00Z --until 2026-11-17T00:00:00Z
+.\.venv\Scripts\python.exe -m flask --app app:create_app replay-detection --mode current --since 2026-11-16T00:00:00Z --until 2026-11-17T00:00:00Z
+```
+
+Historical mode uses recorded snapshots and reports a nonzero result when any
+selected event lacks one; it never invents historical inputs. Current mode
+intentionally evaluates under current policies, roles and document metadata, and
+new alert contexts say `current-policy`. Both modes can create alerts; neither
+rewrites existing alerts or review records. Existing deterministic alert IDs mean
+an already-existing alert wins, including across policy changes, so current-mode
+replay is not a complete what-if simulation. Historical replay uses the current
+audit-event evidence set and cannot reconstruct deleted, subsequently inserted,
+or otherwise altered historical evidence. SQLite is not a tamper-proof store.
+
+11.1 pending/failed work created before snapshots has unknown historical context.
+Normal recovery leaves it failed rather than guessing. After intentional operator
+review, the following explicitly opts legacy work into current-policy evaluation;
+it does not overwrite available snapshots:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app:create_app recover-detection --limit 100 --legacy-current-policy
+```
+
+The older Milestone 10 and 11.1 descriptions of replay and recovery policy are
+historical; this section supersedes them. Recovery remains manual, bounded and
+idempotent, and the original audit history and legacy alert facts remain intact.

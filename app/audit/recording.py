@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from ..extensions import db
-from ..models import AuditEvent, DetectionEvaluation, Document
+from ..models import AuditEvent, DetectionEvaluation, DetectionSnapshot, Document
 from ..documents.service import visible_documents
 
 ACTIONS = ("document.list", "document.preview", "document.download", "document.create", "document.update")
@@ -43,7 +43,10 @@ def record_outcome(action, actor_id, document_id, status):
         if tracked:
             db.session.flush()
             event_id = event.id
+            from ..detection.engine import capture_context
+            context = capture_context(event)
             db.session.add(DetectionEvaluation(event_id=event_id))
+            db.session.add(DetectionSnapshot(event_id=event_id, context=context))
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()

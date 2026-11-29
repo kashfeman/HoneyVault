@@ -3,10 +3,10 @@ from sqlalchemy import update
 from flask import current_app
 
 from ..extensions import db
-from ..models import AuditEvent, DetectionEvaluation, utc_now
+from ..models import AuditEvent, DetectionEvaluation, DetectionSnapshot, utc_now
 
 
-def process_evaluation(event_id):
+def process_evaluation(event_id, *, current_policy=False):
     """Return (status, created). SQLite serializes the conditional write claim.
 
     The claim, alerts, evidence and completion share one transaction. A crash
@@ -25,7 +25,9 @@ def process_evaluation(event_id):
         event = db.session.get(AuditEvent, event_id)
         if event is None:
             raise ValueError("Missing audit event")
-        created = evaluate(event)
+        if not current_policy and db.session.get(DetectionSnapshot, event_id) is None:
+            raise ValueError("Historical detection context unavailable")
+        created = evaluate(event, current_policy=True) if current_policy else evaluate(event)
         db.session.execute(update(DetectionEvaluation).where(
             DetectionEvaluation.event_id == event_id).values(state="completed", updated_at=utc_now())
             .execution_options(synchronize_session=False))

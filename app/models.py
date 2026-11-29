@@ -115,6 +115,20 @@ class DetectionEvaluation(db.Model):
     )
 
 
+class DetectionSnapshot(db.Model):
+    """Decision inputs captured with a newly recorded audit event."""
+    event_id = db.Column(db.String(36), db.ForeignKey("audit_event.id"), primary_key=True)
+    context = db.Column(db.JSON, nullable=False)
+    captured_at = db.Column(UTCDateTime(), nullable=False, default=utc_now)
+
+
+class AlertContext(db.Model):
+    """Immutable application-level record of inputs for a generated alert."""
+    alert_id = db.Column(db.String(36), db.ForeignKey("alert.id"), primary_key=True)
+    event_id = db.Column(db.String(36), db.ForeignKey("audit_event.id"), nullable=False)
+    context = db.Column(db.JSON, nullable=False)
+
+
 class Alert(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=new_id)
     severity = db.Column(db.String(20), nullable=False)
