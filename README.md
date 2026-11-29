@@ -5,29 +5,190 @@
 A university Information Security demonstration using synthetic decoy documents.
 Stack: Python 3.12, Flask, Jinja2, HTML5, CSS3, vanilla JavaScript; SQLite and Flask-SQLAlchemy.
 
-## Current status: Milestone 9 administrator document and decoy management
+## Current status: Milestone 10 real detection and administrator investigations
 
-Includes a login UI, administrator dashboard, navy/cyan design system, reusable
-layouts and components, responsive navigation, activity chart, severity indicators,
-and recent-events table. All content is fictional. Employee documents on port 5001 now come from the
-database and private storage. Authenticated document outcomes are recorded in
-AuditEvent and shown on the administrator Document Activity page. Other dashboard
-charts, alerts and event history remain explicitly fictional presentation fixtures.
+The authenticated application on **port 5001** provides secure employee CSV/TXT
+access, administrator synthetic document/decoy management, genuine document audit
+records, deterministic detection, persistent alerts and administrator review.
+Its dashboard, Security Alerts and Event History use SQLite records. Document
+contents and account identities are synthetic; recorded operations are genuine.
+Signals require human review and never establish malicious intent.
 
-**The port 5000 preview is public and unprotected.** It has no authentication,
-sessions, role enforcement, database connection, downloads, audit collection or
-threat detection. Its optional login values are discarded; never enter account
-passwords there. The separate port 5001 application now provides real
-authentication and role checks with fictional workspace content.
+**Port 5000 remains a public, unprotected frontend preview**, with explicitly
+fictional metrics, alerts and events. It has no database connection, authentication,
+audit collection, detection or persistent review. Never enter account passwords
+there. The authenticated **Demo document library** also remains a labeled,
+read-only presentation example; use **Document management** for real inventory.
 
+The sections for earlier milestones below describe their historical boundaries.
+The Milestone 10 section is authoritative for current detection and alerts.
+No existing database is reset or seeded at startup. Default rules require explicit
+setup. Existing documents, accounts, audit records and rule settings are preserved.
 
-Authenticated administrators can now generate synthetic CSV/TXT documents, manage
-real document metadata and archive/reactivate records at `/dashboard/manage-documents`.
-Employee document access and genuine audit history are preserved. See the
-Milestone 9 section below for current behavior; earlier milestone sections describe
-historical implementation boundaries.
+## Milestone 10: real rules, alerts and investigations
 
-## Milestone 7: authenticated local application
+This section supersedes historical statements below that detection and alerts are
+unimplemented. No schema migration or dependency change is required: the existing
+`DetectionRule`, `Alert`, `AuditEvent` and `alert_events` tables are reused. Startup
+does not create tables, install rules, evaluate history or change existing records.
+For a legacy database missing tables, `init-db` creates missing tables only.
+
+### Setup and run (existing local workspace, PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:HONEYVAULT_ENV = "development"  # HTTP localhost only; production keeps Secure cookies
+# Set a private signing key if this terminal does not already have one.
+if (-not $env:SECRET_KEY) { $env:SECRET_KEY = & .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))" }
+# Explicit, non-destructive opt-in: adds missing default rules; preserves existing settings.
+.\.venv\Scripts\python.exe -m flask --app app:create_app init-detection-rules
+.\.venv\Scripts\python.exe run.py
+```
+
+Use the existing database, documents and accounts. Do not run reset or document
+seed commands for this milestone. A fresh installation needs `init-db` and local
+accounts via `create-user --username demo.admin --role admin` and
+`create-user --username demo.employee --role employee` before rule setup. Account
+creation prompts for passwords and rejects duplicates; no default password exists.
+Changing the signing key invalidates existing browser sessions. Production and
+unspecified environments retain Secure cookies and require HTTPS for login.
+
+### Rules and evidence
+
+| Default rule ID | Qualifying genuine employee outcomes | Threshold / UTC window | Severity |
+| --- | --- | --- | --- |
+| `decoy-access` | Successful preview or download of a decoy | Every event, individually deduplicated | High |
+| `repeated-access` | Successful previews/downloads of the same document by the same employee | 5 / 300 seconds | Low |
+| `repeated-denied` | Denied preview/download attempts with validated existing document references, across documents | 3 / 300 seconds | Medium |
+| `download-burst` | Successful downloads by one employee, across documents | 10 / 300 seconds | Medium |
+
+Window rules use **fixed, epoch-aligned UTC intervals**, start inclusive and end
+exclusive. Adjacent windows do not combine; this is not a rolling-window detector.
+Repeated denied access includes known inaccessible/archived/unsupported documents.
+Unknown IDs, missing files, unavailable/error outcomes, listings, administrator
+document operations and review actions do not trigger these rules. Actor IDs and
+timestamps come from server authentication and audit recording. HEAD requests
+currently count like GET requests, matching the existing document audit behavior.
+
+Administrators can edit enabled state, severity (Low/Medium/High), threshold
+(1–100) and interval (10–86400 seconds) at `/dashboard/detection-rules`. Decoy
+threshold must remain one; its window field is unused. Rule kinds and identifiers
+are fixed. Setup preserves existing configurations, including disabled rules.
+Unsupported legacy parameter structures/severities are retained but not executed.
+Up to 100 rules in identifier order are displayed/evaluated. No arbitrary code,
+SQL, regular expressions or external services are accepted as rules.
+
+An alert uses a stable UUID derived from rule plus qualifying event (decoy), or
+rule/actor/document-scope/window (threshold rules). A unique primary key and SQLite
+conflict handling prevent duplicates on concurrency and replay. Alert creation and
+evidence links commit together. Threshold evidence retains the first qualifying
+threshold-sized sample, up to 100 events; later events in that window do not append
+duplicate alerts. Alert severity, explanation and creation time are preserved;
+later rule edits do not rewrite existing alerts.
+
+Genuine document auditing commits **before** detection. Audit persistence failure
+still blocks document delivery with a generic 503. Detection persistence failure
+rolls back the alert transaction, retains the genuine event and logs a generic
+replay-required message; it does not block an otherwise authorized response.
+There is no background retry worker. After diagnosing a failure, explicitly retry
+a bounded UTC range, without editing or deleting audit history:
+
+```powershell
+# Choose the actual UTC interval containing the failed demonstration operation.
+.\.venv\Scripts\python.exe -m flask --app app:create_app replay-detection --since 2026-11-16T00:00:00Z --until 2026-11-17T00:00:00Z
+```
+
+Replay accepts at most 10000 document outcomes per invocation; narrow the interval
+if necessary. Each event's alerts commit together; interrupted replay can be run
+again safely. Replay evaluates current enabled rules, actor roles and document
+classification, which are not immutable historical snapshots. It can generate
+new signals for older genuine events; use an intentional interval. Normal startup
+never backfills history.
+
+### Administrator workflow and routes
+
+| Route | Behavior (administrator only) |
+| --- | --- |
+| `GET /dashboard` | Actual total/unreviewed alerts, severity counts, recent real document outcomes, four-hour chart groups over the last 24 UTC clock hours through now |
+| `GET /dashboard/alerts` | Real alert search (`q`), exact `severity` and `status` filters, newest-first pagination |
+| `GET /dashboard/alerts/<uuid>` | Investigation: rule, actor, document, explanation, UTC creation time, linked evidence and review history |
+| `POST /dashboard/alerts/<uuid>/review` | CSRF-protected, idempotent Reviewed transition and atomic `alert.review` audit event |
+| `GET /dashboard/events` | Read-only real history; `q`, `action`, `outcome`, `actor`, `document`, `start`, `end`, `page` filters |
+| `GET /dashboard/events/<uuid>` | Event details with links to related alerts |
+| `GET/POST /dashboard/detection-rules` | Validated rule configuration; POST requires CSRF and records `rule.update` |
+| `GET /dashboard/document-activity` | Existing bounded document-only history, with event detail links |
+
+List results and investigation evidence use 25 rows/page, capped at page 1000.
+Event details show at most 100 related alerts. Search uses bound parameters and
+escaped literal wildcards. `start`/`end` use UTC `YYYY-MM-DDTHH:MM`; end includes
+that whole minute. Unknown references receive generic 404s. Employees receive
+403s on administrator pages; anonymous users are redirected to login. No event
+edit/delete endpoint exists. Reviews cannot change original evidence. Investigation
+notes and reopening reviewed alerts are not implemented.
+
+### Repeatable university demonstration and manual checks
+
+1. Run rule setup and the port 5001 application above. Use two separate browser
+   profiles: sign in as the existing administrator and employee respectively.
+2. Administrator: Document management → Create synthetic document / decoy. Enter
+   `University exercise.txt`, category Planning, type TXT, classification Decoy,
+   sensitivity Internal, status Active; confirm synthetic data and submit.
+   Save its UUID. No existing document, including notebook.txt, needs alteration.
+3. Employee: open Documents. The new item appears as an ordinary document with
+   no decoy or sensitivity label. Preview it. The server records `document.preview`
+   and evaluates enabled rules. A single new decoy-access alert should result.
+4. Administrator: Security alerts → filter High / Unreviewed, or search the saved
+   document UUID. Open the new alert and follow its linked genuine audit event.
+   Verify actor, document, UTC time and explanation. A signal is not proof of intent.
+5. Mark as Reviewed. Refresh: status persists. Event history → action `alert.review`
+   shows the actual administrator and links back to the alert. Repeating the POST
+   does not add another review event. Downloading the decoy is a new operation
+   with its own evidence and decoy alert; refreshing the preview is also a new event.
+6. Verify administrator-only settings and alert/history URLs return 403 in the
+   employee profile, while anonymous navigation redirects to login. Missing IDs
+   remain generic 404s. Confidential/Restricted/archived documents stay inaccessible
+   through employee listings and direct preview/download URLs.
+7. Check the administrator dashboard's counts against the filtered alert table.
+   Its recent events and activity bars now reflect database outcomes. For contrast,
+   `python scripts/preview_frontend.py` serves only fictional fixtures on port 5000.
+   Never enter real credentials there.
+
+### Automated verification and limitations
+
+```powershell
+# Every invocation uses a new writable directory; do not delete earlier test artifacts.
+$focusedTmp = Join-Path $PWD ("generated/pytest-focused-" + [guid]::NewGuid().ToString("N"))
+.\.venv\Scripts\python.exe -m pytest tests/test_detection.py tests/test_audit.py tests/test_auth.py -q --basetemp $focusedTmp
+$fullTmp = Join-Path $PWD ("generated/pytest-full-" + [guid]::NewGuid().ToString("N"))
+.\.venv\Scripts\python.exe -m pytest -q --basetemp $fullTmp
+node --test tests/test_admin_interactions.cjs tests/test_document_views.cjs tests/test_navigation.cjs
+git diff --check
+```
+
+Tests use isolated SQLite files and private roots, including rollback, concurrency,
+replay, validation, authorization, content confidentiality and the complete demo
+workflow. The development database and its genuine history are not test fixtures.
+Milestone 10 verification: **230 passed, 35 subtests passed** in the full Python
+suite; **5 JavaScript tests passed**. Focused audit/auth/detection verification
+passed 88 tests; the added dashboard aggregation and updated preview-isolation
+regressions also passed individually. An obsolete authenticated fixture-history
+expectation found in the first full run was corrected; the complete rerun passed.
+`git diff --check` passed. Read-only logical fingerprints confirmed that the
+existing development documents, accounts, 30 audit records and detection/alert
+tables were unchanged. Interactive browser review remains a manual step above.
+
+This is a local rule demonstration, not a production monitoring service or
+tamper-proof forensic store. There is no OS/browser surveillance, ML, streaming,
+email notifications, automatic investigation or background retry. Database/host
+administrators can alter SQLite. Actor/document names, roles, classifications and
+rule metadata are current records; only event references, timestamps/outcomes and
+alert explanations/severities are persisted as recorded facts. Success means an
+authorized response was prepared, not that a human read or fully downloaded it.
+Fixed windows can miss bursts spanning boundaries. Multiple independently
+qualifying rules can generate distinct alerts for the same event. Explicit replay
+may evaluate historical activity using changed configuration/classification.
+
+## Milestone 7: authenticated local application (historical)
 
 Port **5001** runs real login and role checks. Port **5000** remains the separate,
 public, unsecured frontend demonstration; never enter account passwords there.
@@ -778,7 +939,7 @@ active internal/public files are available without classification metadata, and
 archived/restricted files return 404. Check Document Activity for create/update
 rows and retained prior history. Open two edit tabs and submit one before the
 other to verify the stale form receives 409. Use filters/Next/Previous and confirm
-the Overview shortcuts and demo alert/event document links still work.
+the dedicated Alert Severity and Recent Events pages and their links work.
 
 ```powershell
 $managementTemp = Join-Path (Get-Location) ("generated/pytest-management-" + [guid]::NewGuid().ToString("N"))
@@ -898,3 +1059,18 @@ Manual verification uses separate administrator and employee browser profiles:
 5. Use isolated pytest fault injection for storage/commit failure checks. Do not
    interrupt the live database, remove real files, force collisions in live storage,
    or delete historical orphans as part of manual verification.
+
+## Milestone 10.1: administrator navigation
+
+On the authenticated application (port 5001), **Alert severity** at
+`/dashboard/alert-severity` summarizes database alerts by severity and review
+state, with links to filtered Security Alerts. **Recent events** at
+`/dashboard/recent-events` shows the latest 25 database audit records and links to
+full Event History. Alert IDs open an investigation; administrators can mark an
+unreviewed alert reviewed using the CSRF-protected form, which records the action.
+The administrator Demo Document Library contains fixed sample fixtures. Use
+**Document management** (`/dashboard/manage-documents`) for database records.
+These pages require an administrator; the separate public preview on port 5000
+remains unchanged. Start the existing application with `.\.venv\Scripts\python.exe run.py`
+and sign in at http://127.0.0.1:5001/login. No database initialization or seeding
+is needed for an existing installation.

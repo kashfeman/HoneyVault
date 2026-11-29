@@ -1,0 +1,16 @@
+{% extends 'layouts/dashboard.html' %}
+{% from 'components/ui.html' import heading %}
+{% block title %}Detection rules{% endblock %}
+{% block content %}
+{{ heading('ADMINISTRATOR SETTINGS', 'Detection rules', 'Deterministic document activity signals. Changes affect future evaluation; existing alerts and audit records are preserved.') }}
+<p class="notice">Windows are fixed UTC intervals aligned to the Unix epoch, with an exclusive end. Adjacent windows do not combine. Decoy access generates one signal per successful event, not a finding of malicious intent. Up to 100 rules are evaluated in identifier order.</p>
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+{% for rule in rules %}<section class="card"><h2>{{ rule.name }}</h2><p>{{ rule.id }} · {{ 'Enabled' if rule.enabled else 'Disabled' }}</p>
+{% if rule.id in supported %}<form class="library-filters admin-filters" method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rule_id" value="{{ rule.id }}">
+<div><label for="threshold-{{ loop.index }}">Threshold</label><input id="threshold-{{ loop.index }}" name="threshold" type="number" min="1" max="100" value="{{ rule.parameters.threshold }}" required></div>
+<div><label for="window-{{ loop.index }}">Window (seconds)</label><input id="window-{{ loop.index }}" name="window_seconds" type="number" min="10" max="86400" value="{{ rule.parameters.window_seconds }}" required></div>
+<div><label for="severity-{{ loop.index }}">Severity</label><select id="severity-{{ loop.index }}" name="severity">{% for severity in ['low','medium','high'] %}<option value="{{ severity }}" {{ 'selected' if severity == rule.severity }}>{{ severity|capitalize }}</option>{% endfor %}</select></div>
+<div><label for="enabled-{{ loop.index }}">Enabled</label><input id="enabled-{{ loop.index }}" name="enabled" type="checkbox" value="yes" {{ 'checked' if rule.enabled }}></div>
+<button class="button button-primary" type="submit">Save rule</button></form>{% else %}<p>Unsupported legacy configuration retained unchanged; not evaluated by this engine.</p>{% endif %}</section>{% else %}<section class="card"><h2>No detection rules configured</h2><p>Run the documented init-detection-rules CLI command to add missing default rules without changing existing records.</p></section>{% endfor %}
+{% endblock %}

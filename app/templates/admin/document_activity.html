@@ -3,7 +3,7 @@
 {% block title %}Document activity{% endblock %}
 {% block content %}
 {{ heading('RECORDED APPLICATION ACTIVITY', 'Document activity', 'Server-recorded outcomes of authenticated employee document requests. All document content remains fictional.') }}
-<aside class="notice"><div><strong>Recorded activity</strong><p>These rows come from the audit database. Security alerts, alert severity, recent events and event history remain separate authored demonstrations. No detection rules run.</p></div></aside>
+<aside class="notice"><div><strong>Recorded activity</strong><p>These rows come from the audit database. Security alerts and event history use genuine database records. Enabled detection rules evaluate eligible employee access outcomes.</p></div></aside>
 <form class="card library-filters admin-filters" method="get" action="{{ url_for('audit.document_activity') }}" role="search" aria-label="Filter recorded document activity">
   <div class="search-field"><label for="activity-search">Search</label><input id="activity-search" type="search" name="q" value="{{ filters.q }}" maxlength="120" placeholder="Event, actor, document or action"></div>
   <div><label for="activity-action">Action</label><select id="activity-action" name="action"><option value="">All actions</option>{% for action in actions %}<option value="{{ action }}" {% if action == filters.action %}selected{% endif %}>{{ action }}</option>{% endfor %}</select></div>
@@ -20,7 +20,7 @@
 <caption class="sr-only">Recorded document outcomes; timestamps in UTC</caption>
 <thead><tr>{% for label in ['Event / UTC time', 'Actor / ID', 'Document / UUID', 'Action', 'Outcome'] %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
 <tbody>{% for record in records %}<tr>
-  <th scope="row">{{ record.id }}<small><time datetime="{{ record.occurred_at.isoformat() }}">{{ record.occurred_at.strftime('%Y-%m-%d %H:%M:%S.%f UTC') }}</time></small></th>
+  <th scope="row"><a href="{{ url_for('admin_preview.event_detail', event_id=record.id) }}">{{ record.id }}</a><small><time datetime="{{ record.occurred_at.isoformat() }}">{{ record.occurred_at.strftime('%Y-%m-%d %H:%M:%S.%f UTC') }}</time></small></th>
   <td>{{ record.username or 'Unavailable actor' }}<small class="block-muted">Actor ID: {{ record.actor_id if record.actor_id is not none else 'unavailable' }}</small></td>
   <td>{% if record.document_id %}{{ record.filename or 'Unavailable name' }}<small class="block-muted">{{ record.document_id }}</small>{% else %}No validated document reference{% endif %}</td>
   <td>{{ record.action }}</td><td>{{ badge(record.outcome) }}</td>

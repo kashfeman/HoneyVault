@@ -26,6 +26,8 @@ def create_app(config=None):
     register_workspaces(app)
     from .audit.views import audit
     app.register_blueprint(audit)
+    from .detection import init_detection
+    init_detection(app)
 
     @app.get("/health")
     def health():

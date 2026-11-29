@@ -1,0 +1,9 @@
+﻿{% extends 'layouts/dashboard.html' %}
+{% from 'components/ui.html' import heading %}
+{% from 'security/components.html' import events_table %}
+{% block title %}Recent events{% endblock %}
+{% block content %}
+{{ heading('RECORDED APPLICATION SECURITY', 'Recent events', 'The latest 25 genuine audit records, newest first. Timestamps are UTC.') }}
+<section class="card events-card">{{ events_table(records) }}</section>
+<p><a class="button" href="{{ url_for('admin_preview.events') }}">Browse event history</a></p>
+{% endblock %}

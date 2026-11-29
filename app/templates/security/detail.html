@@ -1,0 +1,12 @@
+{% extends 'layouts/dashboard.html' %}
+{% from 'components/ui.html' import heading, badge %}
+{% from 'security/components.html' import events_table, pages %}
+{% block title %}{{ 'Alert investigation' if kind == 'alert' else 'Audit event details' }}{% endblock %}
+{% block content %}
+{{ heading('GENUINE APPLICATION RECORD', 'Alert investigation' if kind == 'alert' else 'Audit event details', record.id) }}
+<section class="card"><dl><dt>UTC timestamp</dt><dd>{{ record.timestamp.isoformat() }} UTC</dd><dt>Actor</dt><dd>{{ record.username or 'Unavailable actor' }} · ID {{ record.actor_id or 'unavailable' }}</dd><dt>Document</dt><dd>{% if record.document_id %}<a href="{{ url_for('admin_preview.document_detail', document_id=record.document_id) }}">{{ record.filename or record.document_id }}</a> · {{ record.document_id }}{% else %}No validated document reference{% endif %}</dd>
+{% if kind == 'alert' %}<dt>Triggered rule</dt><dd>{{ record.rule_name }} · {{ record.rule_id }}</dd><dt>Severity</dt><dd>{{ badge(record.severity|capitalize, record.severity) }}</dd><dt>Review status</dt><dd>{{ record.review_state|capitalize }}</dd><dt>Explanation</dt><dd>{{ record.explanation }}</dd>{% else %}<dt>Action</dt><dd>{{ record.action }}</dd><dt>Outcome</dt><dd>{{ record.outcome }}</dd>{% endif %}</dl>
+{% if kind == 'alert' and record.review_state == 'unreviewed' %}<form method="post" action="{{ url_for('alert_review', alert_id=record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit">Mark as Reviewed</button></form>{% endif %}
+</section>
+{% if kind == 'alert' %}<section class="card events-card"><h2>Linked audit evidence and review actions</h2><p class="muted">Threshold evidence is bounded to the qualifying threshold. Review actions are identified by alert.review. All timestamps UTC.</p>{{ events_table(records) }}</section>{{ pages(previous, following, capped) }}{% else %}<section class="card"><h2>Related alerts</h2><ul>{% for alert in related %}<li><a href="{{ url_for('admin_preview.alert_detail', alert_id=alert.id) }}">{{ alert.id }}</a> · {{ alert.rule_name }} · {{ alert.review_state }}</li>{% else %}<li>No linked alerts.</li>{% endfor %}</ul><p class="muted">Up to 100 related alerts. Historical events cannot be edited or deleted here.</p></section>{% endif %}
+{% endblock %}

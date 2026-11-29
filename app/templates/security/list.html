@@ -1,0 +1,21 @@
+{% extends 'layouts/dashboard.html' %}
+{% from 'components/ui.html' import heading, badge %}
+{% from 'security/components.html' import events_table, pages %}
+{% block title %}{{ 'Security alerts' if kind == 'alerts' else 'Event history' }}{% endblock %}
+{% block content %}
+{{ heading('RECORDED APPLICATION SECURITY', 'Security alerts' if kind == 'alerts' else 'Event history', 'Real database records from authenticated application activity. Document contents and accounts are synthetic.') }}
+<aside class="notice"><div><strong>Genuine server-recorded activity</strong><p>{{ 'Alerts are rule-based review signals, not proof of malicious intent. No fictional alerts are included.' if kind == 'alerts' else 'Read-only audit history. These are genuine recorded outcomes, not frontend fixtures. Names reflect current database values.' }}</p></div></aside>
+{% if kind == 'alerts' %}<p><a class="button" href="{{ url_for('detection_rules') }}">Detection rule settings</a></p>{% endif %}
+<form class="card library-filters admin-filters" method="get" role="search">
+<div class="search-field"><label for="security-q">Search</label><input id="security-q" name="q" type="search" maxlength="120" value="{{ filters.q }}"></div>
+{% if kind == 'alerts' %}
+{% for key, choices in [('severity', ['low','medium','high','critical']), ('status', ['unreviewed','reviewed'])] %}<div><label for="filter-{{ key }}">{{ key|capitalize }}</label><select id="filter-{{ key }}" name="{{ key }}"><option value="">All</option>{% for value in choices %}<option value="{{ value }}" {{ 'selected' if filters[key] == value }}>{{ value|capitalize }}</option>{% endfor %}</select></div>{% endfor %}
+{% else %}{% for key in ['action','outcome','actor','document','start','end'] %}<div><label for="filter-{{ key }}">{{ key|capitalize }}{{ ' (UTC)' if key in ['start','end'] }}</label><input id="filter-{{ key }}" name="{{ key }}" value="{{ filters[key] }}" maxlength="120" type="{{ 'datetime-local' if key in ['start','end'] else 'text' }}"></div>{% endfor %}{% endif %}
+<button class="button button-primary" type="submit">Apply filters</button><a class="inline-link" href="{{ url_for('admin_preview.alerts' if kind == 'alerts' else 'admin_preview.events') }}">Reset filters</a></form>
+<p role="status">Page {{ page }} · {{ records|length }} records shown · Up to 25 per page · Newest first</p>
+<section class="card events-card">
+{% if kind == 'events' %}{{ events_table(records) }}{% else %}
+<div class="table-scroll" role="region" aria-label="Generated security alerts" tabindex="0"><table><caption class="sr-only">Genuine generated alerts; UTC timestamps</caption><thead><tr><th>Alert / UTC time</th><th>Actor / ID</th><th>Document</th><th>Rule</th><th>Severity</th><th>Review status</th></tr></thead><tbody>
+{% for row in records %}<tr><th scope="row"><a class="inline-link" href="{{ url_for('admin_preview.alert_detail', alert_id=row.id) }}" aria-label="Investigate alert {{ row.id }}">{{ row.id }}</a><small>{{ row.timestamp.isoformat() }} UTC</small></th><td>{{ row.username or 'Unavailable actor' }}<small>{{ row.actor_id or '' }}</small></td><td>{{ row.filename or 'No document reference' }}<small>{{ row.document_id or '' }}</small></td><td>{{ row.rule_name }}</td><td>{{ badge(row.severity|capitalize, row.severity) }}</td><td>{{ row.review_state|capitalize }}</td></tr>{% else %}<tr><td colspan="6">No generated alerts match. Configure rules, then perform an eligible employee document operation.</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
+{{ pages(previous, following, capped) }}
+{% endblock %}

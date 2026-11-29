@@ -6,6 +6,7 @@
 {% if managed %}
 <div class="heading-row">{{ heading('ADMINISTRATOR WORKSPACE', 'Document management', 'Manage database-backed fictional documents and decoys.') }}<a class="button button-primary" href="{{ url_for('document_create') }}">Create synthetic document / decoy</a></div>
 {{ notice() }}
+<p>These records come from the database. The separate <a class="inline-link" href="{{ url_for('admin_library') }}">demo document library</a> contains fixed sample cards.</p>
 <p class="admin-context">Classification and sensitivity are restricted to administrators. Status and sensitivity enforce employee access. Generated content is fictional; creation dates are not recorded in the existing schema.</p>
 <p class="notice">Employee library policy: only active Public/Internal CSV/TXT records are listed. Confidential, Restricted and archived records are excluded. Normal/Decoy classification does not change eligibility. Missing or invalid files can still prevent preview/download of an otherwise eligible record.</p>
 {% else %}<div class="heading-row">{{ heading('ADMINISTRATOR PREVIEW', 'Document management', 'Inspect a fictional inventory and explore simulated management controls.') }}<button class="button button-primary" type="button" data-open-dialog hidden>Create decoy · Demo</button></div>

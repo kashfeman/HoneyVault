@@ -8,7 +8,6 @@ from .auth import role_required
 from .audit.recording import audit_document
 from scripts.frontend_data import CATEGORIES, DOCUMENTS, SORTS, select_documents
 from scripts.admin_preview import admin_preview
-from scripts.admin_demo_data import dashboard_snapshot
 
 
 def register_workspaces(app):
@@ -26,11 +25,6 @@ def register_workspaces(app):
         if not current_user.is_authenticated:
             return redirect(url_for("login"))
         return redirect(url_for("dashboard" if current_user.role == "admin" else "employee"))
-
-    @app.get("/dashboard")
-    @role_required("admin")
-    def dashboard():
-        return render_template("dashboard/index.html", **dashboard_snapshot())
 
     @app.get("/employee")
     @audit_document("document.list")
