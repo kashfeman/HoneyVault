@@ -1,5 +1,5 @@
 {% from 'components/ui.html' import brand %}
-<aside class="sidebar" id="sidebar" aria-label="Employee sidebar">
+<aside class="sidebar employee-sidebar" id="sidebar" aria-label="Employee sidebar">
   {{ brand('employee') }}
   <p class="nav-label">{{ 'EMPLOYEE WORKSPACE' if config.get('AUTHENTICATED_APP') else 'EMPLOYEE PREVIEW' }}</p>
   <nav aria-label="Employee navigation">
@@ -7,6 +7,6 @@
     <a class="nav-link {{ 'active' if request.endpoint in ['library', 'document_preview'] }}" href="/employee/documents" {% if request.endpoint in ['library', 'document_preview'] %}aria-current="{{ 'page' if request.endpoint == 'library' else 'location' }}"{% endif %}><span aria-hidden="true">▤</span> Document library</a>
     <a class="nav-link" href="{{ url_for('login') }}">← {{ 'Account home' if config.get('AUTHENTICATED_APP') else 'Preview start' }}</a>
   </nav>
-  <div class="sidebar-bottom"><div class="sandbox">{% if config.get('AUTHENTICATED_APP') %}Authenticated employee<p>Fictional document library</p>{% else %}Public demo workspace<p>No account or access protection</p>{% endif %}</div></div>
+  {% if not config.get('AUTHENTICATED_APP') %}<div class="sidebar-bottom"><div class="sandbox">Public demo workspace<p>No account or access protection</p></div></div>{% endif %}
 {% if config.get('AUTHENTICATED_APP') %}{% include 'auth/logout_form.html' %}{% endif %}
 </aside>

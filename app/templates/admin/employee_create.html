@@ -1,0 +1,19 @@
+{% extends 'layouts/dashboard.html' %}
+{% from 'components/ui.html' import heading %}
+{% block title %}Create employee{% endblock %}
+{% block content %}
+<a class="inline-link back-link" href="{{ url_for('employee_accounts') }}">Back to Employee Accounts</a>
+{{ heading('ADMINISTRATOR WORKSPACE', 'Create employee', 'Create an active local employee account.') }}
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+<section class="card admin-document-form account-section">
+  <form method="post" action="{{ url_for('employee_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="employee-username">Username</label><input id="employee-username" name="username" required maxlength="80" autocomplete="off" aria-describedby="employee-username-hint">
+    <p id="employee-username-hint" class="form-hint">1–80 letters, digits, dots, underscores or hyphens.</p>
+    <label for="employee-password">Password</label><input id="employee-password" name="password" type="password" required minlength="12" maxlength="1024" autocomplete="new-password">
+    <label for="employee-confirmation">Confirm password</label><input id="employee-confirmation" name="confirmation" type="password" required minlength="12" maxlength="1024" autocomplete="new-password">
+    <p class="form-hint">Use at least 12 characters and share credentials securely.</p>
+    <button class="button button-primary" type="submit">Create Employee</button>
+  </form>
+</section>
+{% endblock %}

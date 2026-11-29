@@ -1,0 +1,22 @@
+{% extends 'layouts/dashboard.html' %}
+{% from 'components/ui.html' import heading %}
+{% block title %}Employee accounts{% endblock %}
+{% block content %}
+<div class="heading-row">{{ heading('ADMINISTRATOR WORKSPACE', 'Employee accounts', 'Review requests and manage local employee access.') }}<a class="button button-primary" href="{{ url_for('employee_create') }}">+ Create Employee</a></div>
+<section class="metrics account-metrics" aria-label="Employee account statistics">{% for key, label in [('total', 'Total employees'), ('pending', 'Pending'), ('active', 'Active'), ('deactivated', 'Deactivated')] %}<article class="card metric"><h2>{{ label }}</h2><p class="metric-value">{{ counts[key] }}</p></article>{% endfor %}</section>
+<p class="muted account-count-note">Total includes rejected requests; rejected accounts are excluded from the other counts.</p>
+<section class="card account-section" aria-labelledby="pending-employees">
+  <h2 id="pending-employees">Pending Employee Requests</h2>
+  {% set pending = records|selectattr('state', 'equalto', 'pending')|list %}
+  {% if pending %}<div class="table-scroll" role="region" aria-label="Pending employee requests" tabindex="0"><table><thead><tr><th scope="col">Username</th><th scope="col">Registered</th><th scope="col">Status</th><th scope="col">Decision</th></tr></thead><tbody>
+  {% for user in pending %}<tr><th scope="row">{{ user.username }}</th><td><time datetime="{{ user.registered_at|utc_iso }}">{{ user.registered_at|pkt }}</time></td><td>Pending Approval</td><td><form method="post" action="{{ url_for('employee_registration_decision', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit" name="decision" value="approve" aria-label="Approve {{ user.username }}">Approve</button> <button class="button" type="submit" name="decision" value="reject" aria-label="Reject {{ user.username }}" onclick="return confirm('Reject this employee request?')">Reject</button></form></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p>No pending employee requests.</p>{% endif %}
+</section>
+<section class="card account-section" aria-labelledby="employee-list">
+  <h2 id="employee-list">Existing employees</h2>
+  {% set existing = records|rejectattr('state', 'equalto', 'pending')|list %}
+  {% if existing %}<div class="table-scroll" role="region" aria-label="Employee accounts" tabindex="0"><table><thead><tr><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for user in existing %}<tr><th scope="row">{{ user.username }}</th><td>{{ 'Rejected' if user.state == 'rejected' else 'Active' if user.is_active else 'Deactivated' }}</td><td>{% if user.state != 'rejected' %}<form method="post" action="{{ url_for('employee_account_status', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ 'inactive' if user.is_active else 'active' }}"><button class="button" type="submit" aria-label="{{ 'Deactivate' if user.is_active else 'Reactivate' }} {{ user.username }}" {% if user.is_active %}onclick="return confirm('Deactivate this employee and revoke their sessions?')"{% endif %}>{{ 'Deactivate' if user.is_active else 'Reactivate' }}</button></form>{% else %}No action available{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p>No existing employee accounts.</p>{% endif %}
+</section>
+{% endblock %}

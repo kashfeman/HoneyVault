@@ -1,0 +1,23 @@
+{% extends 'layouts/base.html' %}
+{% from 'components/ui.html' import brand, badge %}
+{% block title %}Create employee account{% endblock %}
+{% block body %}
+<div class="login-shell">
+  <section class="login-story" aria-label="About HoneyVault">{{ brand() }}<div class="story-content">{{ badge('SECURITY, BY DESIGN') }}<h1>A clearer view.<br>A smarter decoy.</h1><p>Synthetic documents for a controlled university demonstration.</p></div></section>
+  <main id="main" class="login-main" tabindex="-1"><div class="login-card registration-card">
+    <p class="eyebrow">HONEYVAULT WORKSPACE</p><h1>Create employee account</h1>
+    {% if success %}<p class="notice" role="status">Your account has been created successfully. Please wait for administrator approval before signing in.</p>
+    {% else %}<p class="muted">An administrator must approve your request before you can sign in.</p>
+    {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+    <form action="{{ url_for('register') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="registration-username">Username</label><input id="registration-username" name="username" autocomplete="username" required maxlength="80" spellcheck="false">
+      <label for="registration-password">Password</label><input id="registration-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+      <label for="registration-confirmation">Confirm password</label><input id="registration-confirmation" name="confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+      <p class="form-hint">Use 12–1024 characters for your password.</p>
+      <button class="button button-primary login-submit" type="submit">Create Account</button>
+    </form>{% endif %}
+    <a class="text-link" href="{{ url_for('login') }}">Back to Sign In</a>
+  </div></main>
+</div>
+{% endblock %}
